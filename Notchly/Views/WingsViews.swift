@@ -1,0 +1,159 @@
+import SwiftUI
+
+/// 볼륨·밝기·전원·블루투스·타이머 알림.
+struct HUDWingsView: View {
+    let event: HUDEvent
+
+    var body: some View {
+        WingsLayout {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(tint)
+                .contentTransition(.symbolEffect(.replace))
+        } trailing: {
+            trailing
+        }
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        switch event.kind {
+        case let .volume(level, muted):
+            LevelBar(value: muted ? 0 : Double(level))
+        case let .brightness(level):
+            LevelBar(value: Double(level))
+        case let .power(level, charging):
+            Text(charging ? "\(level)% 충전" : "\(level)%")
+                .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                .foregroundStyle(charging ? .green : .white)
+        case let .bluetooth(name, connected):
+            Text(connected ? name : "연결 해제")
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+                .truncationMode(.tail)
+        case .timerFinished:
+            Text("완료")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.orange)
+        }
+    }
+
+    private var symbol: String {
+        switch event.kind {
+        case let .volume(level, muted):
+            if muted || level == 0 { return "speaker.slash.fill" }
+            return level < 0.33 ? "speaker.wave.1.fill" : level < 0.66 ? "speaker.wave.2.fill" : "speaker.wave.3.fill"
+        case let .brightness(level):
+            return level < 0.5 ? "sun.min.fill" : "sun.max.fill"
+        case let .power(level, charging):
+            if charging { return "battery.100percent.bolt" }
+            return level > 75 ? "battery.100percent" : level > 50 ? "battery.75percent" : level > 25 ? "battery.50percent" : "battery.25percent"
+        case let .bluetooth(name, _):
+            return name.localizedCaseInsensitiveContains("airpods") ? "airpods" : "headphones"
+        case .timerFinished:
+            return "timer"
+        }
+    }
+
+    private var tint: Color {
+        switch event.kind {
+        case let .power(_, charging): charging ? .green : .white
+        case .timerFinished: .orange
+        case let .bluetooth(_, connected): connected ? .blue : .gray
+        default: .white
+        }
+    }
+}
+
+struct LevelBar: View {
+    let value: Double
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.2))
+                Capsule().fill(.white)
+                    .frame(width: max(4, proxy.size.width * min(max(value, 0), 1)))
+            }
+        }
+        .frame(height: 5)
+        .animation(.easeOut(duration: 0.15), value: value)
+    }
+}
+
+/// 재생 중인 음악이나 진행 중인 타이머를 닫힌 노치 양옆에 표시.
+struct LiveActivityWingsView: View {
+    @Environment(AppModel.self) private var model
+    let activity: LiveActivity
+
+    var body: some View {
+        switch activity {
+        case .media:
+            WingsLayout {
+                ArtworkView(image: model.media.artwork, size: model.notchSize.height - 10, radius: 5)
+            } trailing: {
+                EqualizerView(isAnimating: model.media.isPlaying)
+                    .frame(width: 18, height: 12)
+            }
+        case .timer:
+            WingsLayout {
+                Image(systemName: "timer")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.orange)
+            } trailing: {
+                Text(model.timer.remainingText)
+                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.orange)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+    }
+}
+
+/// 재생 중임을 보여 주는 간단한 막대 애니메이션(실제 오디오 분석은 아님).
+struct EqualizerView: View {
+    var isAnimating: Bool
+    var color: Color = .white
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 12, paused: !isAnimating)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(0..<4, id: \.self) { i in
+                    let phase = sin(t * (5 + Double(i) * 1.7) + Double(i) * 1.3)
+                    Capsule()
+                        .fill(color)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: isAnimating ? 4 + 8 * abs(phase) : 3)
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+    }
+}
+
+struct ArtworkView: View {
+    let image: NSImage?
+    let size: CGFloat
+    var radius: CGFloat = 8
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+            } else {
+                ZStack {
+                    LinearGradient(colors: [.purple.opacity(0.7), .blue.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    Image(systemName: "music.note")
+                        .font(.system(size: size * 0.45, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+}

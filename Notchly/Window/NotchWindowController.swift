@@ -1,0 +1,129 @@
+import AppKit
+import SwiftUI
+
+/// 노치 창을 화면 상단 가운데에 배치하고, 마우스 위치에 따라 열기/닫기와 클릭 통과를 관리한다.
+@MainActor
+final class NotchWindowController {
+    private let model: AppModel
+    private let panel: NotchPanel
+    private var screen: NSScreen?
+
+    private var monitors: [Any] = []
+    private var pollTimer: Timer?
+    private var openWork: DispatchWorkItem?
+    private var closeWork: DispatchWorkItem?
+
+    init(model: AppModel) {
+        self.model = model
+        panel = NotchPanel(contentRect: NSRect(origin: .zero, size: NotchGeometry.windowSize))
+
+        let host = NSHostingView(rootView: NotchRootView().environment(model))
+        host.frame = NSRect(origin: .zero, size: NotchGeometry.windowSize)
+        host.autoresizingMask = [.width, .height]
+        panel.contentView = host
+
+        reposition()
+        panel.orderFrontRegardless()
+
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.reposition() }
+        }
+
+        let handler: (NSEvent) -> Void = { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateMouse() }
+        }
+        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .leftMouseUp]
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: handler) {
+            monitors.append(global)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { event in
+            handler(event)
+            return event
+        }) {
+            monitors.append(local)
+        }
+        // 이벤트가 오지 않는 경우(HUD 크기 변화, 커서 순간 이동 등)를 위한 보조 확인.
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateMouse() }
+        }
+    }
+
+    private func reposition() {
+        guard let screen = NotchGeometry.preferredScreen else { return }
+        self.screen = screen
+        model.notchSize = NotchGeometry.notchSize(for: screen)
+        let size = NotchGeometry.windowSize
+        let origin = CGPoint(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height)
+        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+    }
+
+    /// 지금 노치가 차지하는 화면 영역(전역 좌표).
+    private func activeRect() -> CGRect? {
+        guard let screen else { return nil }
+        let size = model.hitSize
+        return CGRect(
+            x: screen.frame.midX - size.width / 2,
+            y: screen.frame.maxY - size.height,
+            width: size.width,
+            height: size.height
+        )
+    }
+
+    private func updateMouse() {
+        guard let rect = activeRect() else { return }
+        let location = NSEvent.mouseLocation
+        let buttonDown = NSEvent.pressedMouseButtons & 1 != 0
+
+        // 닫힌 상태에서는 노치 바로 아래 몇 픽셀까지, 열린 상태에서는 약간 여유를 둔다.
+        let margin: CGFloat = model.state == .open ? 12 : 4
+        let inside = rect.insetBy(dx: -margin, dy: -margin).contains(location)
+
+        panel.ignoresMouseEvents = !inside
+
+        if inside {
+            cancel(&closeWork)
+            if model.state == .closed && openWork == nil {
+                let draggingFiles = buttonDown && Self.dragHasFiles()
+                // 버튼을 누른 채 들어온 경우는 파일 드래그일 때만 연다.
+                if buttonDown && !draggingFiles { return }
+                schedule(&openWork, after: draggingFiles ? 0.05 : 0.12) { [weak self] in
+                    self?.model.open(tab: draggingFiles ? .tray : nil)
+                }
+            }
+        } else {
+            cancel(&openWork)
+            // 드래그 중이거나 입력 중이면 닫지 않는다(트레이에서 파일을 끌어낼 때 등).
+            let editing = model.isEditingText && panel.isKeyWindow
+            let pinned = buttonDown || editing || model.isDropTargeted
+            if model.state == .open && !pinned && closeWork == nil {
+                schedule(&closeWork, after: 0.3) { [weak self] in
+                    self?.model.close()
+                }
+            }
+        }
+    }
+
+    private static func dragHasFiles() -> Bool {
+        NSPasteboard(name: .drag).types?.contains(.fileURL) ?? false
+    }
+
+    private func schedule(_ slot: inout DispatchWorkItem?, after delay: TimeInterval, _ action: @escaping @MainActor () -> Void) {
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                self?.openWork = nil
+                self?.closeWork = nil
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { action() }
+            }
+        }
+        slot = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func cancel(_ slot: inout DispatchWorkItem?) {
+        slot?.cancel()
+        slot = nil
+    }
+}
