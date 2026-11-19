@@ -51,6 +51,8 @@ struct NotchRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(NotchAnimation.open, value: model.state)
         .animation(NotchAnimation.resize, value: model.tab)
+        .animation(NotchAnimation.resize, value: model.settings.hiddenTiles)
+        .animation(NotchAnimation.resize, value: model.settings.hiddenTabs)
         .animation(NotchAnimation.open, value: model.hud)
         .animation(NotchAnimation.open, value: model.liveActivity)
         .animation(NotchAnimation.open, value: model.notchSize)
@@ -63,8 +65,13 @@ struct NotchRootView: View {
             OpenNotchView()
                 .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
         } else if let hud = model.hud {
-            HUDWingsView(event: hud)
-                .transition(.opacity)
+            if case let .device(device) = hud.kind {
+                DeviceHUDView(device: device)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
+            } else {
+                HUDWingsView(event: hud)
+                    .transition(.opacity)
+            }
         } else if let activity = model.liveActivity {
             LiveActivityWingsView(activity: activity)
                 .transition(.opacity)
@@ -80,12 +87,10 @@ struct BottomMenuView: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(NotchTab.allCases) { tab in
+            ForEach(model.visibleTabs) { tab in
                 let isSelected = model.tab == tab
                 Button {
-                    guard !isSelected else { return }
-                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                    withAnimation(NotchAnimation.resize) { model.tab = tab }
+                    withAnimation(NotchAnimation.resize) { model.select(tab) }
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: tab.symbol)

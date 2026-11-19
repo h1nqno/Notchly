@@ -5,11 +5,9 @@ struct NotchlyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        MenuBarExtra("Notchly", systemImage: "rectangle.topthird.inset.filled") {
-            SettingsMenuView()
-                .environment(AppModel.shared)
-        }
-        .menuBarExtraStyle(.window)
+        // 메뉴 막대 아이콘 없이 노치만 쓴다. 설정과 종료는 노치 우클릭 메뉴에서 연다.
+        // SwiftUI 앱은 장면이 하나 이상 필요해서 빈 설정 장면을 둔다(실제 설정 창은 SettingsWindowController).
+        Settings { EmptyView() }
     }
 }
 
@@ -23,5 +21,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             windowController = NotchWindowController(model: model)
             DispatchQueue.main.async { model.start() }
         }
+    }
+
+    /// Finder나 Spotlight에서 이미 실행 중인 앱을 다시 열면 설정 창을 띄운다.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        MainActor.assumeIsolated { SettingsWindowController.shared.show() }
+        return false
     }
 }

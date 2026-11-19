@@ -45,6 +45,16 @@ final class NotchWindowController {
         }) {
             monitors.append(local)
         }
+        // 노치 우클릭 메뉴.
+        if let rightClick = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown, handler: { [weak self] event in
+            MainActor.assumeIsolated {
+                guard let self, event.window === self.panel, self.isInsideNotch() else { return event }
+                self.showContextMenu(for: event)
+                return nil
+            }
+        }) {
+            monitors.append(rightClick)
+        }
         // 이벤트가 오지 않는 경우(HUD 크기 변화, 커서 순간 이동 등)를 위한 보조 확인.
         pollTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateMouse() }
@@ -72,6 +82,22 @@ final class NotchWindowController {
         )
     }
 
+    private func isInsideNotch() -> Bool {
+        guard let rect = activeRect() else { return false }
+        return rect.insetBy(dx: -4, dy: -4).contains(NSEvent.mouseLocation)
+    }
+
+    private func showContextMenu(for event: NSEvent) {
+        cancel(&openWork)
+        cancel(&closeWork)
+        model.isMenuOpen = true
+        let menu = NotchContextMenu.make(model: model)
+        // popUp은 메뉴가 닫힐 때까지 돌아오지 않는다.
+        menu.popUp(positioning: nil, at: event.locationInWindow, in: panel.contentView)
+        model.isMenuOpen = false
+        updateMouse()
+    }
+
     private func updateMouse() {
         guard let rect = activeRect() else { return }
         let location = NSEvent.mouseLocation
@@ -85,11 +111,13 @@ final class NotchWindowController {
 
         if inside {
             cancel(&closeWork)
-            if model.state == .closed && openWork == nil {
+            if model.state == .closed && openWork == nil && !model.isMenuOpen {
                 let draggingFiles = buttonDown && Self.dragHasFiles()
                 // 버튼을 누른 채 들어온 경우는 파일 드래그일 때만 연다.
                 if buttonDown && !draggingFiles { return }
-                schedule(&openWork, after: draggingFiles ? 0.05 : 0.12) { [weak self] in
+                // '마우스를 올리면 열기'를 끄면 클릭(또는 파일 드래그)으로만 연다.
+                if !draggingFiles && !model.settings.openOnHover { return }
+                schedule(&openWork, after: draggingFiles ? 0.05 : model.settings.openDelay) { [weak self] in
                     self?.model.open(tab: draggingFiles ? .tray : nil)
                 }
             }
@@ -97,9 +125,9 @@ final class NotchWindowController {
             cancel(&openWork)
             // 드래그 중이거나 입력 중이면 닫지 않는다(트레이에서 파일을 끌어낼 때 등).
             let editing = model.isEditingText && panel.isKeyWindow
-            let pinned = buttonDown || editing || model.isDropTargeted
+            let pinned = buttonDown || editing || model.isDropTargeted || model.isMenuOpen
             if model.state == .open && !pinned && closeWork == nil {
-                schedule(&closeWork, after: 0.3) { [weak self] in
+                schedule(&closeWork, after: model.settings.closeDelay) { [weak self] in
                     self?.model.close()
                 }
             }

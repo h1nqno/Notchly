@@ -18,8 +18,9 @@ final class ClipboardStore {
     @ObservationIgnored private var changeCount = NSPasteboard.general.changeCount
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var imageCache: [UUID: NSImage] = [:]
+    @ObservationIgnored private weak var settings: AppSettings?
 
-    private let maxEntries = 40
+    private var maxEntries: Int { settings?.clipboardLimit ?? 40 }
     /// nspasteboard.org 관례: 비밀번호 관리자 등이 기록하지 말라고 표시하는 타입.
     private let ignoredTypes: Set<NSPasteboard.PasteboardType> = [
         .init("org.nspasteboard.ConcealedType"),
@@ -35,7 +36,8 @@ final class ClipboardStore {
 
     private var indexURL: URL { directory.appendingPathComponent("index.json") }
 
-    func start() {
+    func start(settings: AppSettings) {
+        self.settings = settings
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         if let data = try? Data(contentsOf: indexURL),
            let saved = try? JSONDecoder().decode([Entry].self, from: data) {
@@ -50,6 +52,7 @@ final class ClipboardStore {
         let pasteboard = NSPasteboard.general
         guard pasteboard.changeCount != changeCount else { return }
         changeCount = pasteboard.changeCount
+        guard settings?.clipboardEnabled ?? true else { return }
 
         let types = Set(pasteboard.types ?? [])
         guard types.isDisjoint(with: ignoredTypes) else { return }
@@ -71,6 +74,15 @@ final class ClipboardStore {
             remove(entries[index], persist: false)
         }
         entries.insert(entry, at: 0)
+        while entries.count > maxEntries, let last = entries.last {
+            remove(last, persist: false)
+        }
+        save()
+    }
+
+    /// 보관 개수를 줄였을 때 넘치는 오래된 항목을 지운다.
+    func trimToLimit() {
+        guard entries.count > maxEntries else { return }
         while entries.count > maxEntries, let last = entries.last {
             remove(last, persist: false)
         }

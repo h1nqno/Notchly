@@ -31,6 +31,8 @@ struct HUDWingsView: View {
                 .font(.system(size: 11, weight: .medium))
                 .lineLimit(1)
                 .truncationMode(.tail)
+        case .device:
+            EmptyView()
         case .timerFinished:
             Text("완료")
                 .font(.system(size: 12, weight: .semibold))
@@ -50,6 +52,8 @@ struct HUDWingsView: View {
             return level > 75 ? "battery.100percent" : level > 50 ? "battery.75percent" : level > 25 ? "battery.50percent" : "battery.25percent"
         case let .bluetooth(name, _):
             return name.localizedCaseInsensitiveContains("airpods") ? "airpods" : "headphones"
+        case let .device(device):
+            return device.symbol
         case .timerFinished:
             return "timer"
         }
@@ -155,5 +159,75 @@ struct ArtworkView: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    }
+}
+
+/// AirPods 등 오디오 기기가 연결되면 노치 아래로 펼쳐져 기기와 배터리를 보여 준다.
+struct DeviceHUDView: View {
+    @Environment(AppModel.self) private var model
+    let device: AudioDevice
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: model.notchSize.height)
+            HStack(spacing: 14) {
+                Image(systemName: device.symbol)
+                    .font(.system(size: 34, weight: .regular))
+                    .symbolRenderingMode(.hierarchical)
+                    .frame(width: 52)
+                    .symbolEffect(.bounce, value: device.address)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(device.name)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                    Text("연결됨")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.green)
+                }
+                Spacer(minLength: 8)
+                if device.hasBattery {
+                    HStack(spacing: 10) {
+                        if let left = device.left { BatteryRing(label: "왼쪽", level: left) }
+                        if let right = device.right { BatteryRing(label: "오른쪽", level: right) }
+                        if let single = device.single, device.left == nil, device.right == nil {
+                            BatteryRing(label: "배터리", level: single)
+                        }
+                        if let caseLevel = device.caseLevel { BatteryRing(label: "케이스", level: caseLevel) }
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                } else {
+                    Text("배터리 확인 중…")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+            }
+            .padding(.horizontal, 20)
+            .frame(maxHeight: .infinity)
+            .animation(.snappy, value: device)
+        }
+        .foregroundStyle(.white)
+    }
+}
+
+private struct BatteryRing: View {
+    let label: String
+    let level: Int
+
+    var body: some View {
+        VStack(spacing: 3) {
+            ZStack {
+                Circle().stroke(.white.opacity(0.15), lineWidth: 3)
+                Circle()
+                    .trim(from: 0, to: CGFloat(level) / 100)
+                    .stroke(level <= 20 ? Color.red : .green, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text("\(level)")
+                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
+            }
+            .frame(width: 32, height: 32)
+            Text(label)
+                .font(.system(size: 8))
+                .foregroundStyle(.white.opacity(0.5))
+        }
     }
 }

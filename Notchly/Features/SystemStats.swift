@@ -25,10 +25,19 @@ final class SystemStats {
 
     @ObservationIgnored private let reader = SystemStatsReader()
     @ObservationIgnored private var timer: Timer?
-    @ObservationIgnored private let interval: TimeInterval = 2
+    @ObservationIgnored private var interval: TimeInterval = 2
+    @ObservationIgnored private weak var settings: AppSettings?
 
-    func start() {
+    func start(settings: AppSettings) {
+        self.settings = settings
         _ = reader.sample(interval: interval) // 첫 기준값
+        schedule()
+    }
+
+    /// 설정에서 갱신 주기를 바꾸면 다음 틱부터 새 주기로 돈다.
+    private func schedule() {
+        timer?.invalidate()
+        interval = settings?.statsInterval ?? 2
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -36,6 +45,9 @@ final class SystemStats {
 
     private func tick() {
         let s = reader.sample(interval: interval)
+        defer {
+            if let wanted = settings?.statsInterval, wanted != interval { schedule() }
+        }
         cpu = s.cpu
         memoryUsed = s.memoryUsed
         upload = s.upload

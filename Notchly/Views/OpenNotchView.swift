@@ -47,6 +47,21 @@ struct OpenNotchView: View {
 
             Spacer(minLength: model.notchSize.width)
 
+            if let device = model.devices.connected {
+                HStack(spacing: 4) {
+                    Image(systemName: device.symbol)
+                        .font(.system(size: 12))
+                    if let level = device.summaryLevel {
+                        Text("\(level)%")
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                            .foregroundStyle(level <= 20 ? .red : .white.opacity(0.8))
+                    }
+                }
+                .foregroundStyle(.white.opacity(0.8))
+                .padding(.trailing, 12)
+                .help(device.name)
+            }
+
             if let level = model.power.level {
                 HStack(spacing: 4) {
                     Text("\(level)%")

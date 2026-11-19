@@ -2,13 +2,30 @@ import SwiftUI
 
 /// 홈 탭: CPU, 메모리, 네트워크, 전력, Claude 사용 한도를 한눈에.
 struct HomeTabView: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
+        let tiles = model.settings.visibleTiles
         HStack(spacing: 10) {
-            CPUTile().frame(width: 110)
-            MemoryTile().frame(width: 110)
-            NetworkTile().frame(width: 140)
-            PowerTile().frame(width: 110)
-            ClaudeLimitsTile()
+            if tiles.isEmpty {
+                Text("설정 → 홈에서 표시할 타일을 켜세요")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            ForEach(tiles) { tile in
+                Group {
+                    switch tile {
+                    case .cpu: CPUTile()
+                    case .memory: MemoryTile()
+                    case .network: NetworkTile()
+                    case .power: PowerTile()
+                    case .claude: ClaudeLimitsTile()
+                    }
+                }
+                .frame(width: tile.width)
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
         }
     }
 }

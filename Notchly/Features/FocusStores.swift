@@ -21,11 +21,35 @@ final class FocusTimer {
             : String(format: "%d:%02d", s / 60, s % 60)
     }
 
-    func set(minutes: Int) {
+    static let maxSeconds: TimeInterval = 10 * 3600
+
+    func set(minutes: Int) { set(seconds: TimeInterval(minutes * 60)) }
+
+    /// 1초 ~ 10시간 사이로 시간을 정한다(멈춘 상태에서만).
+    func set(seconds: TimeInterval) {
+        guard !isRunning else { return }
         stopTicker()
-        isRunning = false
-        total = TimeInterval(minutes * 60)
+        total = min(max(seconds.rounded(), 1), Self.maxSeconds)
         remaining = total
+    }
+
+    func adjust(by seconds: TimeInterval) {
+        set(seconds: total + seconds)
+    }
+
+    /// "7:30", "45"(분), "1:15:00" 같은 입력을 초로 바꾼다.
+    static func parse(_ text: String) -> TimeInterval? {
+        let parts = text.trimmingCharacters(in: .whitespaces).split(separator: ":").map { Int($0) }
+        guard !parts.isEmpty, parts.allSatisfy({ $0 != nil && $0! >= 0 }) else { return nil }
+        let values = parts.compactMap { $0 }
+        let seconds: Int
+        switch values.count {
+        case 1: seconds = values[0] * 60
+        case 2: seconds = values[0] * 60 + values[1]
+        case 3: seconds = values[0] * 3600 + values[1] * 60 + values[2]
+        default: return nil
+        }
+        return seconds > 0 ? TimeInterval(seconds) : nil
     }
 
     func toggle() {

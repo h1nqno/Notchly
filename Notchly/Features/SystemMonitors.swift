@@ -165,7 +165,15 @@ final class PowerMonitor {
 /// IOBluetooth는 권한이 정해지지 않았을 때 메인 스레드를 막고 기다리므로,
 /// 권한 요청은 CoreBluetooth로 비동기로 하고 허용된 뒤에만 감시를 시작한다.
 final class BluetoothMonitor: NSObject, CBCentralManagerDelegate {
-    var onChange: ((String, Bool) -> Void)?
+    struct Event {
+        let name: String
+        let address: String
+        let connected: Bool
+        /// 앱 시작 직후 이미 연결돼 있던 기기(알림은 띄우지 않고 상태만 반영).
+        let isInitial: Bool
+    }
+
+    var onChange: ((Event) -> Void)?
 
     private var connectNotification: IOBluetoothUserNotification?
     private var startDate = Date()
@@ -199,15 +207,16 @@ final class BluetoothMonitor: NSObject, CBCentralManagerDelegate {
 
     @objc private func deviceConnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
         device.register(forDisconnectNotification: self, selector: #selector(deviceDisconnected(_:device:)))
-        // 앱 시작 직후에는 이미 연결된 기기 목록이 한꺼번에 들어오므로 표시하지 않는다.
-        guard Date().timeIntervalSince(startDate) > 3, Self.isAudio(device) else { return }
-        onChange?(device.name ?? "블루투스 기기", true)
+        guard Self.isAudio(device) else { return }
+        // 앱 시작 직후에는 이미 연결된 기기 목록이 한꺼번에 들어온다.
+        let initial = Date().timeIntervalSince(startDate) < 3
+        onChange?(Event(name: device.name ?? "블루투스 기기", address: device.addressString ?? "", connected: true, isInitial: initial))
     }
 
     @objc private func deviceDisconnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
         notification.unregister()
         guard Self.isAudio(device) else { return }
-        onChange?(device.name ?? "블루투스 기기", false)
+        onChange?(Event(name: device.name ?? "블루투스 기기", address: device.addressString ?? "", connected: false, isInitial: false))
     }
 
     private static func isAudio(_ device: IOBluetoothDevice) -> Bool {

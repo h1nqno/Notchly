@@ -37,6 +37,8 @@ struct HUDEvent: Equatable {
         case brightness(level: Float)
         case power(level: Int, charging: Bool)
         case bluetooth(name: String, connected: Bool)
+        /// 오디오 기기 연결: 노치가 아래로 펼쳐지며 배터리를 보여 준다.
+        case device(AudioDevice)
         case timerFinished
     }
     let kind: Kind
@@ -61,6 +63,10 @@ final class AppModel {
     var isDropTargeted = false
     /// 텍스트 입력 중에는 마우스가 벗어나도 닫지 않는다.
     var isEditingText = false
+    /// 우클릭 메뉴가 떠 있는 동안에는 닫지 않는다.
+    var isMenuOpen = false
+
+    let settings = AppSettings()
 
     let media = MediaController()
     let tray = TrayStore()
@@ -72,37 +78,28 @@ final class AppModel {
     let power = PowerMonitor()
     let claude = ClaudeLimitsStore()
     let stats = SystemStats()
+    let devices = AudioDeviceStore()
 
     @ObservationIgnored private let volume = VolumeMonitor()
     @ObservationIgnored private let brightness = BrightnessMonitor()
     @ObservationIgnored private let bluetooth = BluetoothMonitor()
     @ObservationIgnored private var hudTask: Task<Void, Never>?
 
-    private var showVolumeHUD: Bool { Self.flag("hud.volume") }
-    private var showBrightnessHUD: Bool { Self.flag("hud.brightness") }
-    private var showPowerHUD: Bool { Self.flag("hud.power") }
-    private var showBluetoothHUD: Bool { Self.flag("hud.bluetooth") }
-
-    /// 설정 토글(기본값 켬). 설정 화면은 같은 키를 @AppStorage로 쓴다.
-    static func flag(_ key: String) -> Bool {
-        UserDefaults.standard.object(forKey: key) as? Bool ?? true
-    }
-
     private init() {}
 
     func start() {
         media.start()
-        clipboard.start()
+        clipboard.start(settings: settings)
         calendar.start()
         weather.start()
         claude.start()
-        stats.start()
+        stats.start(settings: settings)
 
         timer.onFinish = { [weak self] in self?.showHUD(.timerFinished) }
 
         volume.onChange = { [weak self] level, muted in
             Task { @MainActor in
-                guard let self, self.showVolumeHUD else { return }
+                guard let self, self.settings.hudVolume else { return }
                 self.showHUD(.volume(level: level, muted: muted))
             }
         }
@@ -110,23 +107,38 @@ final class AppModel {
 
         brightness.onChange = { [weak self] level in
             Task { @MainActor in
-                guard let self, self.showBrightnessHUD else { return }
+                guard let self, self.settings.hudBrightness else { return }
                 self.showHUD(.brightness(level: level))
             }
         }
         brightness.start()
 
         power.onPlugChange = { [weak self] level, charging in
-            guard let self, self.showPowerHUD else { return }
+            guard let self, self.settings.hudPower else { return }
             self.showHUD(.power(level: level, charging: charging))
         }
         power.start()
 
-        bluetooth.onChange = { [weak self] name, connected in
+        bluetooth.onChange = { [weak self] event in
             Task { @MainActor in
-                guard let self, self.showBluetoothHUD else { return }
-                self.showHUD(.bluetooth(name: name, connected: connected))
+                guard let self else { return }
+                if event.connected {
+                    self.devices.didConnect(name: event.name, address: event.address)
+                    if !event.isInitial, self.settings.hudBluetooth, let device = self.devices.connected {
+                        self.showHUD(.device(device))
+                    }
+                } else {
+                    self.devices.didDisconnect(address: event.address)
+                    if self.settings.hudBluetooth {
+                        self.showHUD(.bluetooth(name: event.name, connected: false))
+                    }
+                }
             }
+        }
+        // 배터리 값이 늦게 들어오면 떠 있는 연결 알림을 그 자리에서 갱신한다.
+        devices.onUpdate = { [weak self] device in
+            guard let self, case let .device(shown)? = self.hud?.kind, shown.address == device.address else { return }
+            self.hud = HUDEvent(kind: .device(device))
         }
         bluetooth.start()
     }
@@ -134,10 +146,28 @@ final class AppModel {
     // MARK: - 상태 전환
 
     func open(tab: NotchTab? = nil) {
-        if let tab { self.tab = tab }
+        if let tab, settings.isTabVisible(tab) {
+            self.tab = tab
+        } else if state != .open && !settings.rememberTab {
+            self.tab = .home
+        }
+        if !settings.isTabVisible(self.tab) { self.tab = .home }
         guard state != .open else { return }
         state = .open
         hud = nil
+        haptic()
+    }
+
+    func select(_ tab: NotchTab) {
+        guard tab != self.tab, settings.isTabVisible(tab) else { return }
+        haptic()
+        self.tab = tab
+    }
+
+    var visibleTabs: [NotchTab] { NotchTab.allCases.filter(settings.isTabVisible) }
+
+    func haptic() {
+        guard settings.haptics else { return }
         NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
     }
 
@@ -153,17 +183,31 @@ final class AppModel {
         hud = HUDEvent(kind: kind)
         hudTask?.cancel()
         hudTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(kind == .timerFinished ? 4 : 1.8))
+            try? await Task.sleep(for: .seconds(Self.duration(of: kind)))
             guard !Task.isCancelled else { return }
             self?.hud = nil
         }
     }
 
+    private static func duration(of kind: HUDEvent.Kind) -> Double {
+        switch kind {
+        case .timerFinished: 4
+        case .device: 5
+        default: 1.8
+        }
+    }
+
     // MARK: - 크기
 
+    /// 연결 알림처럼 노치 아래로 크게 펼쳐지는 알림인지.
+    var isExpandedHUD: Bool {
+        if case .device? = hud?.kind { return true }
+        return false
+    }
+
     var liveActivity: LiveActivity? {
-        if timer.isRunning { return .timer }
-        if media.isPlaying { return .media }
+        if settings.activityTimer && timer.isRunning { return .timer }
+        if settings.activityMedia && media.isPlaying { return .media }
         return nil
     }
 
@@ -178,14 +222,30 @@ final class AppModel {
     var bodySize: CGSize {
         switch state {
         case .open:
+            if tab == .home {
+                // 켜 둔 타일 수에 맞춰 폭을 정한다.
+                let tiles = settings.visibleTiles
+                let content = tiles.reduce(0) { $0 + $1.width } + CGFloat(max(tiles.count - 1, 0)) * 10
+                let full = NotchGeometry.openSize(for: .home)
+                return CGSize(width: max(content + 32, 420), height: full.height)
+            }
             return NotchGeometry.openSize(for: tab)
         case .closed:
+            if isExpandedHUD {
+                return CGSize(width: max(notchSize.width + 200, 420), height: notchSize.height + 76)
+            }
             return CGSize(width: notchSize.width + wingWidth * 2, height: notchSize.height)
         }
     }
 
-    var topRadius: CGFloat { state == .open ? NotchGeometry.openTopRadius : NotchGeometry.closedTopRadius }
-    var bottomRadius: CGFloat { state == .open ? NotchGeometry.openBottomRadius : NotchGeometry.closedBottomRadius }
+    var topRadius: CGFloat {
+        if state == .open { return NotchGeometry.openTopRadius }
+        return isExpandedHUD ? 10 : NotchGeometry.closedTopRadius
+    }
+    var bottomRadius: CGFloat {
+        if state == .open { return NotchGeometry.openBottomRadius }
+        return isExpandedHUD ? 24 : NotchGeometry.closedBottomRadius
+    }
 
     /// 마우스 판정에 쓰는 전체 크기(귀와 아래 메뉴 포함).
     var hitSize: CGSize {

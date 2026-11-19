@@ -4,7 +4,7 @@ struct FocusTabView: View {
     var body: some View {
         HStack(spacing: 10) {
             TimerCardView()
-                .frame(width: 250)
+                .frame(width: 360)
             TodoCardView()
         }
     }
@@ -12,7 +12,9 @@ struct FocusTabView: View {
 
 private struct TimerCardView: View {
     @Environment(AppModel.self) private var model
-    private let presets = [5, 15, 25, 50]
+    @State private var editing = false
+    @State private var draft = ""
+    @FocusState private var fieldFocused: Bool
 
     var body: some View {
         let timer = model.timer
@@ -24,29 +26,32 @@ private struct TimerCardView: View {
                     .stroke(.orange, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .animation(.linear(duration: 0.25), value: timer.progress)
-                Text(timer.remainingText)
-                    .font(.system(size: 18, weight: .semibold).monospacedDigit())
+                timeLabel
             }
-            .frame(width: 96, height: 96)
+            .frame(width: 100, height: 100)
 
             VStack(alignment: .leading, spacing: 8) {
+                MinuteRuler(minutes: Binding(
+                    get: { timer.total / 60 },
+                    set: { timer.set(seconds: ($0 * 60).rounded()) }
+                ))
+                .frame(height: 34)
+                .disabled(timer.isRunning)
+                .opacity(timer.isRunning ? 0.4 : 1)
+
                 HStack(spacing: 4) {
-                    ForEach(presets, id: \.self) { minutes in
-                        Button("\(minutes)") { timer.set(minutes: minutes) }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 11, weight: .semibold))
-                            .frame(width: 26, height: 22)
-                            .background(Capsule().fill(.white.opacity(0.1)))
-                    }
+                    adjustButton("−1분") { timer.adjust(by: -60) }
+                    adjustButton("+1분") { timer.adjust(by: 60) }
+                    adjustButton("−10초") { timer.adjust(by: -10) }
+                    adjustButton("+10초") { timer.adjust(by: 10) }
                 }
-                Text("분 단위")
-                    .font(.system(size: 9))
-                    .foregroundStyle(.white.opacity(0.4))
+                .disabled(timer.isRunning)
+
                 HStack(spacing: 8) {
                     Button { timer.toggle() } label: {
                         Image(systemName: timer.isRunning ? "pause.fill" : "play.fill")
                             .font(.system(size: 14, weight: .bold))
-                            .frame(width: 44, height: 28)
+                            .frame(width: 48, height: 28)
                             .background(Capsule().fill(.orange))
                             .foregroundStyle(.black)
                     }
@@ -58,10 +63,114 @@ private struct TimerCardView: View {
                             .background(Circle().fill(.white.opacity(0.1)))
                     }
                     .buttonStyle(.plain)
+                    Text("시간을 눌러 직접 입력")
+                        .font(.system(size: 9))
+                        .foregroundStyle(.white.opacity(0.35))
                 }
             }
         }
         .card()
+        .onChange(of: fieldFocused) { _, focused in
+            model.isEditingText = focused
+            if !focused { editing = false }
+        }
+    }
+
+    @ViewBuilder
+    private var timeLabel: some View {
+        let timer = model.timer
+        if editing {
+            TextField("25:00", text: $draft)
+                .textFieldStyle(.plain)
+                .multilineTextAlignment(.center)
+                .font(.system(size: 18, weight: .semibold).monospacedDigit())
+                .frame(width: 72)
+                .focused($fieldFocused)
+                .onSubmit {
+                    if let seconds = FocusTimer.parse(draft) { timer.set(seconds: seconds) }
+                    editing = false
+                }
+                .onExitCommand { editing = false }
+        } else {
+            Text(timer.remainingText)
+                .font(.system(size: 18, weight: .semibold).monospacedDigit())
+                .contentTransition(.numericText())
+                .onTapGesture {
+                    guard !timer.isRunning else { return }
+                    draft = timer.remainingText
+                    editing = true
+                    DispatchQueue.main.async { fieldFocused = true }
+                }
+                .help("눌러서 시간 입력 (예: 7:30, 45, 1:15:00)")
+        }
+    }
+
+    private func adjustButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.plain)
+            .font(.system(size: 10, weight: .semibold).monospacedDigit())
+            .padding(.horizontal, 7)
+            .frame(height: 20)
+            .background(Capsule().fill(.white.opacity(0.1)))
+    }
+}
+
+/// 좌우로 끌어서 분을 고르는 눈금자. 가운데 표시선이 현재 값이다.
+private struct MinuteRuler: View {
+    @Binding var minutes: Double
+    @State private var dragStart: Double?
+    @State private var lastWhole: Int?
+
+    private let spacing: CGFloat = 7
+    private let range: ClosedRange<Double> = 1...180
+
+    var body: some View {
+        GeometryReader { proxy in
+            let mid = proxy.size.width / 2
+            Canvas { context, size in
+                let visible = Double(mid / spacing) + 1
+                let lower = max(Int(range.lowerBound) - 1, Int(floor(minutes - visible)))
+                let upper = min(Int(range.upperBound), Int(ceil(minutes + visible)))
+                guard lower <= upper else { return }
+                for minute in lower...upper where minute >= 0 {
+                    let x = mid + CGFloat(Double(minute) - minutes) * spacing
+                    let major = minute % 5 == 0
+                    var tick = Path()
+                    tick.move(to: CGPoint(x: x, y: major ? 14 : 20))
+                    tick.addLine(to: CGPoint(x: x, y: size.height))
+                    let fade = 1 - min(abs(x - mid) / mid, 1) * 0.8
+                    context.stroke(tick, with: .color(.white.opacity((major ? 0.7 : 0.3) * fade)), lineWidth: 1)
+                    if major {
+                        context.draw(
+                            Text("\(minute)").font(.system(size: 9, weight: .medium)).foregroundColor(.white.opacity(0.6 * fade)),
+                            at: CGPoint(x: x, y: 6)
+                        )
+                    }
+                }
+                var marker = Path()
+                marker.move(to: CGPoint(x: mid, y: 12))
+                marker.addLine(to: CGPoint(x: mid, y: size.height))
+                context.stroke(marker, with: .color(.orange), lineWidth: 2)
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if dragStart == nil { dragStart = minutes }
+                        let raw = (dragStart ?? minutes) - Double(value.translation.width / spacing)
+                        let clamped = min(max(raw.rounded(), range.lowerBound), range.upperBound)
+                        if Int(clamped) != lastWhole {
+                            lastWhole = Int(clamped)
+                            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+                        }
+                        minutes = clamped
+                    }
+                    .onEnded { _ in
+                        dragStart = nil
+                        lastWhole = nil
+                    }
+            )
+        }
     }
 }
 
