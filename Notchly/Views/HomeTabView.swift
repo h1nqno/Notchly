@@ -1,200 +1,293 @@
 import SwiftUI
 
+/// 홈 탭: CPU, 메모리, 네트워크, 전력, Claude 사용 한도를 한눈에.
 struct HomeTabView: View {
     var body: some View {
         HStack(spacing: 10) {
-            MediaCardView()
-                .frame(width: 300)
-            CalendarCardView()
-            WeatherCardView()
-                .frame(width: 112)
+            CPUTile().frame(width: 110)
+            MemoryTile().frame(width: 110)
+            NetworkTile().frame(width: 140)
+            PowerTile().frame(width: 110)
+            ClaudeLimitsTile()
         }
     }
 }
 
-// MARK: - 미디어
+// MARK: - 공통 타일
 
-struct MediaCardView: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let media = model.media
-        HStack(spacing: 12) {
-            ArtworkView(image: media.artwork, size: 96, radius: 12)
-                .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
-
-            VStack(alignment: .leading, spacing: 4) {
-                if let track = media.track {
-                    Text(track.title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .lineLimit(1)
-                    Text(track.artist)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.6))
-                        .lineLimit(1)
-
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        let elapsed = media.elapsed(at: context.date)
-                        VStack(spacing: 3) {
-                            LevelBar(value: track.duration > 0 ? elapsed / track.duration : 0)
-                                .frame(height: 4)
-                            HStack {
-                                Text(Self.format(elapsed))
-                                Spacer()
-                                Text(Self.format(track.duration))
-                            }
-                            .font(.system(size: 9, weight: .medium).monospacedDigit())
-                            .foregroundStyle(.white.opacity(0.5))
-                        }
-                    }
-                    .padding(.top, 2)
-                } else {
-                    Text("재생 중인 음악 없음")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text("Apple Music 또는 Spotify에서 재생하세요")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.5))
-                        .lineLimit(2)
-                    Spacer(minLength: 0)
-                }
-
-                HStack(spacing: 18) {
-                    controlButton("backward.fill", size: 14) { media.previous() }
-                    controlButton(media.isPlaying ? "pause.fill" : "play.fill", size: 20) { media.togglePlayPause() }
-                    controlButton("forward.fill", size: 14) { media.next() }
-                    Spacer()
-                    if let app = media.track?.sourceName {
-                        Text(app)
-                            .font(.system(size: 9, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.4))
-                    }
-                }
-                .padding(.top, 2)
-            }
-        }
-        .card()
-    }
-
-    private func controlButton(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: size, weight: .semibold))
-                .frame(width: 24, height: 24)
-                .contentTransition(.symbolEffect(.replace))
-        }
-        .buttonStyle(.plain)
-    }
-
-    static func format(_ seconds: Double) -> String {
-        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
-        let s = Int(seconds)
-        return String(format: "%d:%02d", s / 60, s % 60)
-    }
-}
-
-// MARK: - 캘린더
-
-struct CalendarCardView: View {
-    @Environment(AppModel.self) private var model
+private struct StatTile<Value: View, Footer: View>: View {
+    let icon: String
+    let title: String
+    let tint: Color
+    @ViewBuilder var value: Value
+    @ViewBuilder var footer: Footer
 
     var body: some View {
-        let calendar = model.calendar
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(Date.now, format: .dateTime.month().day().weekday(.abbreviated))
-                    .font(.system(size: 12, weight: .semibold))
-                Spacer()
-                Image(systemName: "calendar")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.5))
-            }
-
-            switch calendar.access {
-            case .denied:
-                Text("설정에서 캘린더 접근을 허용하세요")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.5))
-                Button("설정 열기") { calendar.openPrivacySettings() }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.blue)
-            case .unknown:
-                Button("캘린더 연결") { calendar.requestAccess() }
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.blue)
-            case .granted:
-                if calendar.events.isEmpty {
-                    Text("남은 일정이 없어요")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.5))
-                } else {
-                    ScrollView(.vertical, showsIndicators: false) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ForEach(calendar.events) { event in
-                                HStack(alignment: .top, spacing: 6) {
-                                    RoundedRectangle(cornerRadius: 1.5)
-                                        .fill(event.color)
-                                        .frame(width: 3, height: 26)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(event.title)
-                                            .font(.system(size: 11, weight: .medium))
-                                            .lineLimit(1)
-                                        Text(event.timeText)
-                                            .font(.system(size: 10))
-                                            .foregroundStyle(.white.opacity(0.5))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .card()
-    }
-}
-
-// MARK: - 날씨
-
-struct WeatherCardView: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let weather = model.weather
         VStack(alignment: .leading, spacing: 4) {
-            if let current = weather.current {
-                Text(weather.placeName ?? "현재 위치")
-                    .font(.system(size: 11, weight: .semibold))
-                    .lineLimit(1)
-                Image(systemName: current.symbol)
-                    .symbolRenderingMode(.multicolor)
-                    .font(.system(size: 26))
-                    .padding(.vertical, 2)
-                Text("\(Int(current.temperature.rounded()))°")
-                    .font(.system(size: 22, weight: .semibold))
-                Text("최고 \(Int(current.high.rounded()))° 최저 \(Int(current.low.rounded()))°")
-                    .font(.system(size: 9))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            } else if weather.locationDenied {
-                Image(systemName: "location.slash")
-                    .font(.system(size: 18))
-                Text("위치 권한이 필요해요")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.55))
-            } else {
-                Image(systemName: "cloud.sun")
-                    .font(.system(size: 22))
-                    .foregroundStyle(.white.opacity(0.5))
-                Text("날씨 불러오는 중")
-                    .font(.system(size: 10))
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.white.opacity(0.55))
             }
+            value
             Spacer(minLength: 0)
+            footer
         }
-        .card()
+        .padding(10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.07)))
+    }
+}
+
+private struct BigNumber: View {
+    let text: String
+    var unit: String? = nil
+    var color: Color = .white
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(text)
+                .font(.system(size: 22, weight: .semibold, design: .rounded).monospacedDigit())
+                .contentTransition(.numericText())
+                .foregroundStyle(color)
+            if let unit {
+                Text(unit)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
+        }
+        .animation(.snappy, value: text)
+    }
+}
+
+/// 최근 값 기록을 그리는 작은 영역 그래프.
+struct Sparkline: View {
+    let values: [Double]
+    var maxValue: Double? = nil
+    let tint: Color
+
+    var body: some View {
+        GeometryReader { proxy in
+            let peak = max(maxValue ?? (values.max() ?? 0), 0.0001)
+            let count = SystemStats.historyLength
+            let step = proxy.size.width / CGFloat(max(count - 1, 1))
+            let offset = CGFloat(count - values.count) * step
+            let points = values.enumerated().map { index, value in
+                CGPoint(
+                    x: offset + CGFloat(index) * step,
+                    y: proxy.size.height * (1 - CGFloat(min(value / peak, 1)))
+                )
+            }
+            ZStack {
+                if let first = points.first, let last = points.last {
+                    Path { path in
+                        path.move(to: CGPoint(x: first.x, y: proxy.size.height))
+                        points.forEach { path.addLine(to: $0) }
+                        path.addLine(to: CGPoint(x: last.x, y: proxy.size.height))
+                        path.closeSubpath()
+                    }
+                    .fill(LinearGradient(colors: [tint.opacity(0.35), tint.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+
+                    Path { path in
+                        path.move(to: first)
+                        points.dropFirst().forEach { path.addLine(to: $0) }
+                    }
+                    .stroke(tint, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+                }
+            }
+        }
+    }
+}
+
+// MARK: - CPU · 메모리 · 네트워크 · 전력
+
+private struct CPUTile: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let stats = model.stats
+        StatTile(icon: "cpu", title: "CPU", tint: .green) {
+            BigNumber(text: "\(Int((stats.cpu * 100).rounded()))", unit: "%", color: stats.cpu > 0.8 ? .orange : .white)
+        } footer: {
+            Sparkline(values: stats.cpuHistory, maxValue: 1, tint: .green)
+                .frame(height: 34)
+        }
+    }
+}
+
+private struct MemoryTile: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let stats = model.stats
+        StatTile(icon: "memorychip", title: "메모리", tint: .yellow) {
+            VStack(alignment: .leading, spacing: 0) {
+                BigNumber(text: "\(Int((stats.memoryFraction * 100).rounded()))", unit: "%", color: stats.memoryFraction > 0.85 ? .orange : .white)
+                Text("\(SystemStats.formatBytes(stats.memoryUsed)) / \(SystemStats.formatBytes(stats.memoryTotal)) GB")
+                    .font(.system(size: 9).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.45))
+            }
+        } footer: {
+            Sparkline(values: stats.memoryHistory, maxValue: 1, tint: .yellow)
+                .frame(height: 26)
+        }
+    }
+}
+
+private struct NetworkTile: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let stats = model.stats
+        let peak = max((stats.uploadHistory + stats.downloadHistory).max() ?? 0, 1)
+        StatTile(icon: "arrow.up.arrow.down", title: "네트워크", tint: .cyan) {
+            VStack(alignment: .leading, spacing: 3) {
+                rateRow("arrow.down", SystemStats.formatRate(stats.download), .cyan)
+                rateRow("arrow.up", SystemStats.formatRate(stats.upload), .pink)
+            }
+            .padding(.top, 2)
+        } footer: {
+            ZStack {
+                Sparkline(values: stats.downloadHistory, maxValue: peak, tint: .cyan)
+                Sparkline(values: stats.uploadHistory, maxValue: peak, tint: .pink)
+            }
+            .frame(height: 30)
+        }
+    }
+
+    private func rateRow(_ symbol: String, _ text: String, _ tint: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(tint)
+            Text(text)
+                .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
+                .contentTransition(.numericText())
+                .lineLimit(1)
+        }
+    }
+}
+
+private struct PowerTile: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let stats = model.stats
+        StatTile(icon: "bolt.fill", title: "전력", tint: .orange) {
+            VStack(alignment: .leading, spacing: 0) {
+                if let watts = stats.watts {
+                    BigNumber(text: String(format: watts < 10 ? "%.1f" : "%.0f", watts), unit: "W")
+                } else {
+                    BigNumber(text: "—")
+                }
+                Text(model.power.isPluggedIn ? "전원 어댑터" : "배터리 사용 중")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.white.opacity(0.45))
+            }
+        } footer: {
+            Sparkline(values: stats.wattsHistory, tint: .orange)
+                .frame(height: 26)
+        }
+    }
+}
+
+// MARK: - Claude 사용 한도
+
+private struct ClaudeLimitsTile: View {
+    @Environment(AppModel.self) private var model
+    private let accent = Color(red: 0.85, green: 0.47, blue: 0.34)
+
+    var body: some View {
+        let claude = model.claude
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 4) {
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(accent)
+                    Text("Claude 사용량")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.55))
+                    Spacer()
+                    if let updated = claude.updatedAt {
+                        Text(updated, format: .relative(presentation: .named))
+                            .font(.system(size: 8))
+                            .foregroundStyle(.white.opacity(0.35))
+                    }
+                }
+
+                switch claude.status {
+                case .notConnected:
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Claude Code 연결 필요")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text("터미널에서 scripts/install-claude-statusline.sh 를 실행한 뒤 Claude Code를 한 번 사용하면 표시돼요.")
+                            .font(.system(size: 9))
+                            .foregroundStyle(.white.opacity(0.5))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                case .ready:
+                    limitRow(title: "5시간", window: claude.fiveHour?.current(at: context.date), now: context.date, weekly: false)
+                    limitRow(title: "주간", window: claude.sevenDay?.current(at: context.date), now: context.date, weekly: true)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.07)))
+    }
+
+    @ViewBuilder
+    private func limitRow(title: String, window: ClaudeLimitsStore.Window?, now: Date, weekly: Bool) -> some View {
+        let used = window.map { min(max($0.usedPercent, 0), 100) }
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold))
+                Spacer()
+                if let used {
+                    Text("\(Int(used.rounded()))% 사용")
+                        .font(.system(size: 13, weight: .semibold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(color(for: used))
+                        .contentTransition(.numericText())
+                } else {
+                    Text("정보 없음")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.4))
+                }
+            }
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.12))
+                    Capsule()
+                        .fill(color(for: used ?? 0))
+                        .frame(width: proxy.size.width * CGFloat((used ?? 0) / 100))
+                }
+            }
+            .frame(height: 5)
+            .animation(.snappy, value: used)
+
+            Text(resetText(window?.resetsAt, now: now, weekly: weekly))
+                .font(.system(size: 9).monospacedDigit())
+                .foregroundStyle(.white.opacity(0.45))
+        }
+    }
+
+    /// 사용률이 높을수록 초록 → 주황 → 빨강.
+    private func color(for used: Double) -> Color {
+        used < 50 ? .green : used < 80 ? .orange : .red
+    }
+
+    private func resetText(_ date: Date?, now: Date, weekly: Bool) -> String {
+        guard let date, date > now else { return "새 창 시작 전" }
+        let minutes = Int(date.timeIntervalSince(now) / 60)
+        if !weekly || minutes < 24 * 60 {
+            return "\(minutes / 60)시간 \(minutes % 60)분 후 리셋"
+        }
+        return date.formatted(.dateTime.weekday(.abbreviated).hour().minute()) + " 리셋"
     }
 }

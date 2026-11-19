@@ -7,59 +7,57 @@ struct OpenNotchView: View {
         VStack(spacing: 0) {
             header
                 .frame(height: model.notchSize.height)
-            Group {
+            ZStack {
                 switch model.tab {
-                case .home: HomeTabView()
-                case .tray: TrayTabView()
-                case .clipboard: ClipboardTabView()
-                case .focus: FocusTabView()
+                case .home: HomeTabView().transition(tabTransition)
+                case .media: MediaTabView().transition(tabTransition)
+                case .tray: TrayTabView().transition(tabTransition)
+                case .clipboard: ClipboardTabView().transition(tabTransition)
+                case .focus: FocusTabView().transition(tabTransition)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.horizontal, 16)
-            .padding(.top, 8)
+            .padding(.top, 6)
             .padding(.bottom, 14)
         }
         .foregroundStyle(.white)
     }
 
-    /// 가운데는 실제 노치에 가려지므로 탭은 왼쪽, 상태는 오른쪽에 둔다.
+    /// 탭 내용은 노치 크기가 바뀌는 동안 살짝 확대되며 바뀐다.
+    private var tabTransition: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.combined(with: .scale(scale: 0.94)).animation(NotchAnimation.resize.delay(0.05)),
+            removal: .opacity.animation(.easeOut(duration: 0.1))
+        )
+    }
+
+    /// 가운데는 실제 노치에 가려지므로 탭 이름은 왼쪽, 상태는 오른쪽에 둔다.
     private var header: some View {
         HStack(spacing: 0) {
-            HStack(spacing: 4) {
-                ForEach(NotchTab.allCases) { tab in
-                    Button {
-                        withAnimation(.snappy(duration: 0.2)) { model.tab = tab }
-                    } label: {
-                        Image(systemName: tab.symbol)
-                            .font(.system(size: 12, weight: .semibold))
-                            .frame(width: 30, height: 22)
-                            .background(
-                                Capsule().fill(model.tab == tab ? Color.white.opacity(0.18) : .clear)
-                            )
-                            .foregroundStyle(model.tab == tab ? .white : .white.opacity(0.55))
-                    }
-                    .buttonStyle(.plain)
-                    .help(tab.title)
-                }
+            HStack(spacing: 6) {
+                Image(systemName: model.tab.symbol)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.5))
+                Text(model.tab.title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .contentTransition(.opacity)
             }
-            .padding(.leading, 14)
+            .padding(.leading, 18)
 
             Spacer(minLength: model.notchSize.width)
 
-            HStack(spacing: 10) {
-                if let level = model.power.level {
-                    HStack(spacing: 4) {
-                        Text("\(level)%")
-                            .font(.system(size: 11, weight: .medium).monospacedDigit())
-                        Image(systemName: model.power.isCharging ? "battery.100percent.bolt" : batterySymbol(level))
-                            .font(.system(size: 13))
-                            .foregroundStyle(model.power.isCharging ? .green : (level <= 20 ? .red : .white))
-                    }
-                    .foregroundStyle(.white.opacity(0.8))
+            if let level = model.power.level {
+                HStack(spacing: 4) {
+                    Text("\(level)%")
+                        .font(.system(size: 11, weight: .medium).monospacedDigit())
+                    Image(systemName: model.power.isCharging ? "battery.100percent.bolt" : batterySymbol(level))
+                        .font(.system(size: 13))
+                        .foregroundStyle(model.power.isCharging ? .green : (level <= 20 ? .red : .white))
                 }
+                .foregroundStyle(.white.opacity(0.8))
+                .padding(.trailing, 18)
             }
-            .padding(.trailing, 16)
         }
     }
 

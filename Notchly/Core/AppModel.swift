@@ -6,12 +6,13 @@ enum NotchState: Equatable {
 }
 
 enum NotchTab: String, CaseIterable, Identifiable {
-    case home, tray, clipboard, focus
+    case home, media, tray, clipboard, focus
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .home: "홈"
+        case .media: "미디어"
         case .tray: "트레이"
         case .clipboard: "클립보드"
         case .focus: "집중"
@@ -20,7 +21,8 @@ enum NotchTab: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .home: "house.fill"
+        case .home: "gauge.with.dots.needle.67percent"
+        case .media: "play.circle.fill"
         case .tray: "tray.full.fill"
         case .clipboard: "doc.on.clipboard.fill"
         case .focus: "timer"
@@ -68,6 +70,8 @@ final class AppModel {
     let timer = FocusTimer()
     let todos = TodoStore()
     let power = PowerMonitor()
+    let claude = ClaudeLimitsStore()
+    let stats = SystemStats()
 
     @ObservationIgnored private let volume = VolumeMonitor()
     @ObservationIgnored private let brightness = BrightnessMonitor()
@@ -91,6 +95,8 @@ final class AppModel {
         clipboard.start()
         calendar.start()
         weather.start()
+        claude.start()
+        stats.start()
 
         timer.onFinish = { [weak self] in self?.showHUD(.timerFinished) }
 
@@ -172,7 +178,7 @@ final class AppModel {
     var bodySize: CGSize {
         switch state {
         case .open:
-            return NotchGeometry.openSize
+            return NotchGeometry.openSize(for: tab)
         case .closed:
             return CGSize(width: notchSize.width + wingWidth * 2, height: notchSize.height)
         }
@@ -181,8 +187,9 @@ final class AppModel {
     var topRadius: CGFloat { state == .open ? NotchGeometry.openTopRadius : NotchGeometry.closedTopRadius }
     var bottomRadius: CGFloat { state == .open ? NotchGeometry.openBottomRadius : NotchGeometry.closedBottomRadius }
 
-    /// 마우스 판정에 쓰는 전체 크기(귀 포함).
+    /// 마우스 판정에 쓰는 전체 크기(귀와 아래 메뉴 포함).
     var hitSize: CGSize {
-        CGSize(width: bodySize.width + topRadius * 2, height: bodySize.height)
+        let menu = state == .open ? NotchGeometry.menuGap + NotchGeometry.menuHeight : 0
+        return CGSize(width: bodySize.width + topRadius * 2, height: bodySize.height + menu)
     }
 }

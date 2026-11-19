@@ -1,41 +1,59 @@
 import SwiftUI
 
+enum NotchAnimation {
+    /// 열기·닫기.
+    static let open = Animation.spring(response: 0.42, dampingFraction: 0.82)
+    /// 탭 전환 때 크기 변화. 살짝 튕기도록 감쇠를 낮춘다.
+    static let resize = Animation.spring(response: 0.38, dampingFraction: 0.72)
+}
+
 struct NotchRootView: View {
     @Environment(AppModel.self) private var model
-
-    private let spring = Animation.spring(response: 0.42, dampingFraction: 0.82)
 
     var body: some View {
         let body = model.bodySize
         let top = model.topRadius
 
-        ZStack(alignment: .top) {
-            NotchShape(topRadius: top, bottomRadius: model.bottomRadius)
-                .fill(.black)
-                .shadow(color: .black.opacity(model.state == .open ? 0.45 : 0), radius: 14, y: 6)
+        VStack(spacing: NotchGeometry.menuGap) {
+            ZStack(alignment: .top) {
+                NotchShape(topRadius: top, bottomRadius: model.bottomRadius)
+                    .fill(.black)
+                    .shadow(color: .black.opacity(model.state == .open ? 0.45 : 0), radius: 14, y: 6)
 
-            content
-                .padding(.horizontal, top)
-                .clipShape(NotchShape(topRadius: top, bottomRadius: model.bottomRadius))
-        }
-        .frame(width: body.width + top * 2, height: body.height)
-        .contentShape(NotchShape(topRadius: top, bottomRadius: model.bottomRadius))
-        .onTapGesture {
-            if model.state == .closed { withAnimation(spring) { model.open() } }
-        }
-        .onDrop(of: [.fileURL], isTargeted: Binding(
-            get: { model.isDropTargeted },
-            set: { model.isDropTargeted = $0 }
-        )) { providers in
-            withAnimation(spring) { model.open(tab: .tray) }
-            model.tray.add(providers: providers)
-            return true
+                content
+                    .padding(.horizontal, top)
+                    .clipShape(NotchShape(topRadius: top, bottomRadius: model.bottomRadius))
+            }
+            .frame(width: body.width + top * 2, height: body.height)
+            .contentShape(NotchShape(topRadius: top, bottomRadius: model.bottomRadius))
+            .onTapGesture {
+                if model.state == .closed { withAnimation(NotchAnimation.open) { model.open() } }
+            }
+            .onDrop(of: [.fileURL], isTargeted: Binding(
+                get: { model.isDropTargeted },
+                set: { model.isDropTargeted = $0 }
+            )) { providers in
+                withAnimation(NotchAnimation.resize) { model.open(tab: .tray) }
+                model.tray.add(providers: providers)
+                return true
+            }
+
+            if model.state == .open {
+                BottomMenuView()
+                    .transition(
+                        .asymmetric(
+                            insertion: .offset(y: -18).combined(with: .opacity).combined(with: .scale(scale: 0.85, anchor: .top)),
+                            removal: .offset(y: -12).combined(with: .opacity)
+                        )
+                    )
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(spring, value: model.state)
-        .animation(spring, value: model.hud)
-        .animation(spring, value: model.liveActivity)
-        .animation(spring, value: model.notchSize)
+        .animation(NotchAnimation.open, value: model.state)
+        .animation(NotchAnimation.resize, value: model.tab)
+        .animation(NotchAnimation.open, value: model.hud)
+        .animation(NotchAnimation.open, value: model.liveActivity)
+        .animation(NotchAnimation.open, value: model.notchSize)
         .preferredColorScheme(.dark)
     }
 
@@ -51,6 +69,60 @@ struct NotchRootView: View {
             LiveActivityWingsView(activity: activity)
                 .transition(.opacity)
         }
+    }
+}
+
+/// 열린 노치 아래에 떠 있는 탭 메뉴. 선택 표시는 탭 사이를 미끄러지듯 움직인다.
+struct BottomMenuView: View {
+    @Environment(AppModel.self) private var model
+    @Namespace private var selection
+    @State private var hovered: NotchTab?
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(NotchTab.allCases) { tab in
+                let isSelected = model.tab == tab
+                Button {
+                    guard !isSelected else { return }
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                    withAnimation(NotchAnimation.resize) { model.tab = tab }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: tab.symbol)
+                            .font(.system(size: 12, weight: .semibold))
+                        if isSelected {
+                            Text(tab.title)
+                                .font(.system(size: 12, weight: .semibold))
+                                .fixedSize()
+                                .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
+                        }
+                    }
+                    .padding(.horizontal, isSelected ? 12 : 10)
+                    .frame(height: NotchGeometry.menuHeight - 8)
+                    .foregroundStyle(isSelected ? .white : .white.opacity(hovered == tab ? 0.9 : 0.55))
+                    .background {
+                        if isSelected {
+                            Capsule()
+                                .fill(.white.opacity(0.16))
+                                .matchedGeometryEffect(id: "selection", in: selection)
+                        } else if hovered == tab {
+                            Capsule().fill(.white.opacity(0.07))
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .onHover { inside in
+                    withAnimation(.easeOut(duration: 0.12)) { hovered = inside ? tab : (hovered == tab ? nil : hovered) }
+                }
+                .help(tab.title)
+            }
+        }
+        .padding(4)
+        .frame(height: NotchGeometry.menuHeight)
+        .background(Capsule().fill(.black))
+        .overlay(Capsule().strokeBorder(.white.opacity(0.08)))
+        .shadow(color: .black.opacity(0.4), radius: 10, y: 4)
     }
 }
 
