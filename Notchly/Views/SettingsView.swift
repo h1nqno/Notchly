@@ -12,7 +12,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .activities: "라이브 액티비티·알림"
         case .home: "홈"
         case .media: "미디어"
-        case .timer: "타이머"
+        case .timer: "집중"
         case .shortcuts: "단축어"
         case .claude: "Claude"
         case .clipboard: "클립보드·트레이"
@@ -342,6 +342,20 @@ private struct TimerPane: View {
     var body: some View {
         @Bindable var settings = model.settings
         Form {
+            Section {
+                ForEach(FocusCard.allCases) { card in
+                    Toggle(isOn: Binding(
+                        get: { settings.isFocusCardVisible(card) },
+                        set: { settings.setFocusCard(card, visible: $0) }
+                    )) {
+                        Label(card.title, systemImage: card.symbol)
+                    }
+                }
+            } header: {
+                Text("표시할 카드")
+            } footer: {
+                Text("켜 둔 카드 수에 맞춰 노치 폭이 바뀝니다. 진행 중인 타이머는 카드를 꺼도 계속 돌고, 노치 옆에 남은 시간이 보입니다.")
+            }
             Section {
                 Picker("알람 소리", selection: $settings.alarmSound) {
                     ForEach(TimersStore.sounds, id: \.self) { Text($0).tag($0) }

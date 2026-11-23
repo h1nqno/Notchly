@@ -66,6 +66,7 @@ struct NotchRootView: View {
         .animation(NotchAnimation.resize, value: model.tab)
         .animation(NotchAnimation.resize, value: model.settings.hiddenTiles)
         .animation(NotchAnimation.resize, value: model.settings.hiddenMediaCards)
+        .animation(NotchAnimation.resize, value: model.settings.hiddenFocusCards)
         .animation(NotchAnimation.resize, value: model.settings.hiddenTabs)
         .animation(NotchAnimation.open, value: model.hud)
         .animation(NotchAnimation.open, value: model.liveActivity)
@@ -165,15 +166,21 @@ struct WingsLayout<Leading: View, Trailing: View>: View {
     @ViewBuilder var leading: Leading
     @ViewBuilder var trailing: Trailing
 
+    /// 바깥 가장자리 여백.
+    private let outer: CGFloat = 6
+    /// 실제 노치 가장자리와의 간격(내용이 노치에 가려지지 않도록).
+    private let gap: CGFloat = 8
+
     var body: some View {
+        let contentWidth = max(model.wingWidth - outer - gap, 0)
         HStack(spacing: 0) {
             leading
-                .frame(width: model.wingWidth, alignment: .leading)
-                .padding(.leading, 6)
-            Spacer(minLength: model.closedNotchWidth - 12)
+                .frame(width: contentWidth, alignment: .leading)
+                .padding(.leading, outer)
+            Spacer(minLength: model.closedNotchWidth + gap * 2)
             trailing
-                .frame(width: model.wingWidth, alignment: .trailing)
-                .padding(.trailing, 6)
+                .frame(width: contentWidth, alignment: .trailing)
+                .padding(.trailing, outer)
         }
         .frame(height: model.notchSize.height)
         .foregroundStyle(.white)

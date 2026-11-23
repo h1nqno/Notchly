@@ -65,6 +65,36 @@ enum MediaCard: String, CaseIterable, Identifiable {
     }
 }
 
+/// 집중 탭에 놓을 수 있는 카드.
+enum FocusCard: String, CaseIterable, Identifiable {
+    case timerSetup, runningTimers, todo
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .timerSetup: "타이머 설정"
+        case .runningTimers: "진행 중인 타이머"
+        case .todo: "할 일"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .timerSetup: "timer"
+        case .runningTimers: "list.bullet.rectangle"
+        case .todo: "checklist"
+        }
+    }
+
+    var width: CGFloat {
+        switch self {
+        case .timerSetup: 330
+        case .runningTimers: 210
+        case .todo: 250
+        }
+    }
+}
+
 /// 설정 창에서 바꾸는 값. 바뀌는 즉시 UserDefaults에 저장되고 화면에 반영된다.
 @MainActor
 @Observable
@@ -114,6 +144,9 @@ final class AppSettings {
     var claudeDoneSound: Bool { didSet { save(claudeDoneSound, "claude.doneSound") } }
     var claudeStatus: Bool { didSet { save(claudeStatus, "claude.status") } }
 
+    // 집중 탭
+    var hiddenFocusCards: Set<String> { didSet { save(Array(hiddenFocusCards), "focus.hiddenCards") } }
+
     // 미디어 탭
     var hiddenMediaCards: Set<String> { didSet { save(Array(hiddenMediaCards), "media.hiddenCards") } }
     var weatherCity: String { didSet { save(weatherCity, "weather.city") } }
@@ -156,6 +189,7 @@ final class AppSettings {
         claudeDoneAlert = bool("claude.doneAlert")
         claudeDoneSound = bool("claude.doneSound", false)
         claudeStatus = bool("claude.status")
+        hiddenFocusCards = Set(d.stringArray(forKey: "focus.hiddenCards") ?? [])
         hiddenMediaCards = Set(d.stringArray(forKey: "media.hiddenCards") ?? [])
         weatherCity = d.string(forKey: "weather.city") ?? "서울"
         weatherLatitude = d.object(forKey: "weather.lat") as? Double ?? 37.57
@@ -185,6 +219,18 @@ final class AppSettings {
 
     func setTile(_ tile: HomeTile, visible: Bool) {
         if visible { hiddenTiles.remove(tile.rawValue) } else { hiddenTiles.insert(tile.rawValue) }
+    }
+
+    func isFocusCardVisible(_ card: FocusCard) -> Bool {
+        !hiddenFocusCards.contains(card.rawValue)
+    }
+
+    func setFocusCard(_ card: FocusCard, visible: Bool) {
+        if visible { hiddenFocusCards.remove(card.rawValue) } else { hiddenFocusCards.insert(card.rawValue) }
+    }
+
+    var visibleFocusCards: [FocusCard] {
+        FocusCard.allCases.filter(isFocusCardVisible)
     }
 
     func isMediaCardVisible(_ card: MediaCard) -> Bool {

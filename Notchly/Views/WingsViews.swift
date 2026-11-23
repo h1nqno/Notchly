@@ -86,8 +86,10 @@ struct LevelBar: View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(.white.opacity(0.2))
+                // 아주 작은 값도 보이게 최소 4pt로 채우되, 0(음소거 등)이면 비운다.
+                let clamped = min(max(value, 0), 1)
                 Capsule().fill(.white)
-                    .frame(width: max(4, proxy.size.width * min(max(value, 0), 1)))
+                    .frame(width: clamped > 0 ? max(4, proxy.size.width * clamped) : 0)
             }
         }
         .frame(height: 5)

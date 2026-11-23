@@ -278,12 +278,13 @@ final class AppModel {
     }
 
     /// 닫힌 노치 양옆 날개 폭.
+    /// 날개 안 내용은 노치 가장자리에서 8pt 떨어져 놓이므로 그만큼 더한다.
     var wingWidth: CGFloat {
-        if hud != nil { return 86 }
-        if liveActivity == .claude { return 66 }
+        if hud != nil { return 94 }
+        if liveActivity == .claude { return 74 }
         // 받은 용량(예: 125.4MB)이 노치에 가리지 않도록 넓힌다.
-        if liveActivity == .download { return 72 }
-        if liveActivity != nil { return notchSize.height + 10 }
+        if liveActivity == .download { return 80 }
+        if liveActivity != nil { return notchSize.height + 18 }
         return 0
     }
 
@@ -291,6 +292,13 @@ final class AppModel {
     var bodySize: CGSize {
         switch state {
         case .open:
+            if tab == .focus {
+                // 켜 둔 카드 수에 맞춰 폭을 정한다.
+                let cards = settings.visibleFocusCards
+                let content = cards.reduce(0) { $0 + $1.width } + CGFloat(max(cards.count - 1, 0)) * 10
+                let full = NotchGeometry.openSize(for: .focus)
+                return CGSize(width: max(content + 32, 420), height: full.height)
+            }
             if tab == .media {
                 // 켜 둔 카드 수에 맞춰 폭을 정한다.
                 let cards = settings.visibleMediaCards

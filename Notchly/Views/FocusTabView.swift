@@ -1,13 +1,28 @@
 import SwiftUI
 
 struct FocusTabView: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
+        let cards = model.settings.visibleFocusCards
         HStack(spacing: 10) {
-            TimerSetupCard()
-                .frame(width: 330)
-            RunningTimersCard()
-                .frame(width: 210)
-            TodoCardView()
+            if cards.isEmpty {
+                Text("설정 → 집중에서 표시할 카드를 켜세요")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            ForEach(cards) { card in
+                Group {
+                    switch card {
+                    case .timerSetup: TimerSetupCard()
+                    case .runningTimers: RunningTimersCard()
+                    case .todo: TodoCardView()
+                    }
+                }
+                .frame(width: card.width)
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
         }
     }
 }
