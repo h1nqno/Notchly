@@ -47,6 +47,14 @@ final class ClaudeSessionsStore {
         switch event.kind {
         case .prompt:
             sessions[event.session] = Session(id: event.session, project: event.project, state: .working, since: Date())
+        case .permission:
+            let started = sessions[event.session]?.since ?? Date()
+            sessions[event.session] = Session(id: event.session, project: event.project,
+                                              state: .waiting(message: event.summary), since: started)
+        case .resume:
+            guard var session = sessions[event.session] else { return }
+            session.state = .working
+            sessions[event.session] = session
         case .notify:
             switch event.notice {
             case "permission_prompt", "elicitation_dialog":

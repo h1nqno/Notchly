@@ -384,7 +384,7 @@ struct ClaudeStatusWings: View {
     }
 
     private func messageText(_ session: ClaudeSessionsStore.Session) -> String {
-        if case let .waiting(message) = session.state, !message.isEmpty { return message }
+        if case let .waiting(message) = session.state, !message.isEmpty { return "권한 확인: " + message }
         return "권한 확인을 기다리고 있어요"
     }
 }

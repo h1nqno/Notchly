@@ -140,6 +140,9 @@ private struct GeneralPane: View {
                     .onChange(of: launchAtLogin) { _, enabled in
                         if !LaunchAtLogin.set(enabled) { launchAtLogin = LaunchAtLogin.isEnabled }
                     }
+                LabeledContent("초기 설정") {
+                    Button("다시 열기") { OnboardingWindowController.shared.show() }
+                }
             }
             Section {
                 Toggle("마우스를 올리면 열기", isOn: $settings.openOnHover)
@@ -498,20 +501,9 @@ private struct HomePane: View {
 
 private struct ClaudePane: View {
     @Environment(AppModel.self) private var model
-    @State private var copied: String?
-
-    /// 앱 번들이 저장소의 build 폴더 안에 있을 때 저장소의 scripts 경로를 찾아 쓴다.
-    private func script(_ name: String) -> String {
-        let bundle = Bundle.main.bundleURL.path
-        if let range = bundle.range(of: "/build/") {
-            return String(bundle[..<range.lowerBound]) + "/scripts/" + name
-        }
-        return "scripts/" + name
-    }
-
-    private var hookInstalled: Bool {
-        FileManager.default.fileExists(atPath: NSHomeDirectory() + "/.claude/notchly-hook.sh")
-    }
+    @State private var hooksConnected = ClaudeIntegration.hooksConnected
+    @State private var statusLine = ClaudeIntegration.statusLineState
+    @State private var error: String?
 
     var body: some View {
         @Bindable var settings = model.settings
@@ -536,10 +528,14 @@ private struct ClaudePane: View {
                 if let week = claude.sevenDay?.current(at: .now) {
                     LabeledContent("주간 사용") { Text("\(Int(week.usedPercent.rounded()))%").monospacedDigit() }
                 }
-                Text("Claude Code 상태 표시줄이 받는 요금제 사용률(Pro·Max)을 읽습니다. 아래 명령을 터미널에서 한 번 실행하면 연결되고, 터미널에서 Claude Code를 쓸 때마다 갱신됩니다.")
+                LabeledContent("상태 표시줄") {
+                    connectButton(connected: statusLine == .connected) {
+                        try ClaudeIntegration.connectStatusLine(force: true)
+                    }
+                }
+                Text(statusLineNote)
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                commandRow(script("install-claude-statusline.sh"))
             }
 
             Section {
@@ -547,17 +543,19 @@ private struct ClaudePane: View {
                 Toggle("작업이 끝나면 노치에 알림", isOn: $settings.claudeDoneAlert)
                 Toggle("알림 소리", isOn: $settings.claudeDoneSound)
                     .disabled(!settings.claudeDoneAlert)
-                LabeledContent("훅 연결") {
-                    if hookInstalled {
-                        Label("연결됨", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                    } else {
-                        Label("연결 필요", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange)
-                    }
+                LabeledContent("훅") {
+                    connectButton(connected: hooksConnected) { try ClaudeIntegration.connectHooks() }
                 }
-                Text("Claude Code 훅(요청 시작·권한 대기·응답 완료·세션 종료)으로 상태를 받습니다. 아래 명령을 터미널에서 한 번 실행한 뒤 Claude Code 세션을 새로 시작하세요. 예전에 연결했다면 한 번 더 실행해야 상태 표시가 동작합니다.")
+                Text("Claude Code 훅(요청 시작·권한 확인·도구 실행·응답 완료·세션 종료)으로 상태를 받습니다. 연결한 뒤 Claude Code 세션을 새로 시작하세요.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                commandRow(script("install-claude-hook.sh"))
+                if !ClaudeIntegration.jqAvailable {
+                    Label("이 Mac에는 jq가 없어요. 터미널에서 brew install jq 를 실행한 뒤 연결하세요.", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                }
+                if let error {
+                    Label(error, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                }
             } header: {
                 Text("작업 상태·완료 알림")
             }
@@ -565,18 +563,30 @@ private struct ClaudePane: View {
         .onAppear { claude.reload() }
     }
 
-    private func commandRow(_ command: String) -> some View {
-        HStack {
-            Text(command)
-                .font(.system(.caption, design: .monospaced))
-                .textSelection(.enabled)
-                .lineLimit(2)
-            Spacer()
-            Button(copied == command ? "복사됨" : "복사") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(command, forType: .string)
-                copied = command
+    private var statusLineNote: String {
+        if case let .other(command) = statusLine {
+            return "다른 상태 표시줄(\((command as NSString).lastPathComponent))을 쓰고 있어요. 연결하면 Notchly 상태 표시줄로 바뀌어요."
+        }
+        return "Claude Code 상태 표시줄이 받는 요금제 사용률(Pro·Max)을 읽어요. 터미널에서 Claude Code를 쓸 때마다 갱신돼요."
+    }
+
+    @ViewBuilder
+    private func connectButton(connected: Bool, action: @escaping () throws -> Void) -> some View {
+        HStack(spacing: 8) {
+            if connected {
+                Label("연결됨", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
             }
+            Button(connected ? "다시 연결" : "연결") {
+                do {
+                    try action()
+                    error = nil
+                } catch {
+                    self.error = error.localizedDescription
+                }
+                hooksConnected = ClaudeIntegration.hooksConnected
+                statusLine = ClaudeIntegration.statusLineState
+            }
+            .disabled(!ClaudeIntegration.jqAvailable)
         }
     }
 }

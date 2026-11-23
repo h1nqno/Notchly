@@ -53,11 +53,27 @@ final class NotchWindowController {
         if let rightClick = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown, handler: { [weak self] event in
             MainActor.assumeIsolated {
                 guard let self, !self.hiddenForFullscreen, event.window === self.panel, self.isInsideNotch() else { return event }
+                // 열린 탭의 항목(트레이 파일, 클립보드 기록, 할 일)에는 각자의 메뉴가 있으므로 그대로 넘긴다.
+                if self.isOverItemContent() { return event }
                 self.showContextMenu(for: event)
                 return nil
             }
         }) {
             monitors.append(rightClick)
+        }
+        // 항목 메뉴(SwiftUI contextMenu)가 떠 있는 동안에는 노치가 닫히지 않게 한다.
+        NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.model.state == .open else { return }
+                self.cancel(&self.closeWork)
+                self.model.isMenuOpen = true
+            }
+        }
+        NotificationCenter.default.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.model.isMenuOpen = false
+                self?.updateMouse()
+            }
         }
         // 전체 화면 앱이 앞에 오면 노치를 숨긴다.
         let workspace = NSWorkspace.shared.notificationCenter
@@ -116,6 +132,16 @@ final class NotchWindowController {
             width: size.width,
             height: size.height
         )
+    }
+
+    /// 열린 노치에서 항목별 메뉴가 있는 탭의 내용 영역 위인지.
+    /// 위쪽 제목 줄과 하단 탭 메뉴에서는 노치 메뉴를 띄운다.
+    private func isOverItemContent() -> Bool {
+        guard model.state == .open, [.tray, .clipboard, .focus].contains(model.tab), let screen else { return false }
+        let location = NSEvent.mouseLocation
+        let headerBottom = screen.frame.maxY - model.notchSize.height
+        let bodyBottom = screen.frame.maxY - model.bodySize.height
+        return location.y < headerBottom && location.y > bodyBottom
     }
 
     private func isInsideNotch() -> Bool {

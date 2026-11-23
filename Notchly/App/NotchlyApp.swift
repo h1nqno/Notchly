@@ -19,7 +19,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let model = AppModel.shared
             // 권한 요청 등으로 시작이 늦어지더라도 노치는 먼저 보이도록 창부터 만든다.
             windowController = NotchWindowController(model: model)
-            DispatchQueue.main.async { model.start() }
+            DispatchQueue.main.async {
+                model.start()
+                // 처음 실행이면 권한·Claude Code 연결을 위한 초기 설정을 띄운다.
+                OnboardingWindowController.shared.showIfNeeded()
+            }
         }
     }
 

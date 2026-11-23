@@ -14,6 +14,11 @@ targets:
     platform: macOS
     sources:
       - path: Notchly
+      # Claude Code 연결에 쓰는 스크립트를 앱 안에 넣어 초기 설정·설정 창에서 바로 설치한다.
+      - path: scripts/claude-hook.sh
+        buildPhase: resources
+      - path: scripts/claude-statusline.sh
+        buildPhase: resources
     info:
       path: Notchly/Info.plist
       properties:

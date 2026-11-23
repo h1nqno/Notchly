@@ -6,8 +6,10 @@ import Foundation
 final class ClaudeEventsWatcher {
     struct Event {
         enum Kind: String {
-            case prompt   // 요청 시작
-            case notify   // 알림(권한 대기 등)
+            case prompt      // 요청 시작
+            case permission  // 권한 확인 창이 뜸
+            case resume      // 권한을 받은 뒤 도구가 실행됨
+            case notify      // 알림(권한 대기 등)
             case stop     // 응답 완료
             case end      // 세션 종료
         }
@@ -65,8 +67,10 @@ final class ClaudeEventsWatcher {
             let cwd = object["cwd"] as? String ?? ""
             let project = cwd.isEmpty ? "Claude Code" : URL(fileURLWithPath: cwd).lastPathComponent
             let session = (object["session"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? project
+            // 모르는 이벤트는 무시한다(세션이 엉뚱하게 끝난 것으로 처리되지 않도록).
+            guard let kind = Event.Kind(rawValue: object["event"] as? String ?? "") else { continue }
             onEvent?(Event(
-                kind: Event.Kind(rawValue: object["event"] as? String ?? "stop") ?? .stop,
+                kind: kind,
                 session: session,
                 project: project,
                 summary: object["summary"] as? String ?? "",

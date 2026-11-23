@@ -104,7 +104,6 @@ final class AppModel {
     private init() {}
 
     func start() {
-        media.start()
         clipboard.start(settings: settings)
         calendar.start()
         weather.start(settings: settings)
@@ -115,7 +114,6 @@ final class AppModel {
         timers.onFinish = { [weak self] label in self?.showHUD(.timerFinished(label: label)) }
 
         downloads.onFinish = { [weak self] name in self?.showHUD(.downloadDone(name: name)) }
-        downloads.start(settings: settings)
 
         claudeEvents.onEvent = { [weak self] event in
             guard let self else { return }
@@ -174,6 +172,19 @@ final class AppModel {
             guard let self, case let .device(shown)? = self.hud?.kind, shown.address == device.address else { return }
             self.hud = HUDEvent(kind: .device(device))
         }
+
+        // 처음 실행이면 초기 설정에서 권한을 고른 뒤에 시작한다(권한 창이 한꺼번에 뜨지 않도록).
+        if OnboardingWindowController.isCompleted { startPermissionedServices() }
+    }
+
+    @ObservationIgnored private var permissionedStarted = false
+
+    /// 권한이 필요한 기능(음악 앱 제어, 다운로드 폴더, 블루투스).
+    func startPermissionedServices() {
+        guard !permissionedStarted else { return }
+        permissionedStarted = true
+        media.start()
+        downloads.start(settings: settings)
         bluetooth.start()
     }
 
