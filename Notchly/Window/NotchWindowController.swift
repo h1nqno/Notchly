@@ -24,6 +24,7 @@ final class NotchWindowController {
 
         reposition()
         panel.orderFrontRegardless()
+        model.onCollapse = { [weak self] in self?.redrawAfterAnimation() }
 
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -129,6 +130,21 @@ final class NotchWindowController {
             if model.state == .open && !pinned && closeWork == nil {
                 schedule(&closeWork, after: model.settings.closeDelay) { [weak self] in
                     self?.model.close()
+                }
+            }
+        }
+    }
+
+    /// 투명 창은 줄어든 부분이 바로 다시 그려지지 않아 이전 그림이 남을 수 있다.
+    /// 닫힘 애니메이션이 끝날 즈음 창 전체를 한 번 다시 그린다.
+    private func redrawAfterAnimation() {
+        for delay in [0.35, 0.8] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, let view = self.panel.contentView else { return }
+                    view.needsDisplay = true
+                    view.layer?.setNeedsDisplay()
+                    self.panel.display()
                 }
             }
         }

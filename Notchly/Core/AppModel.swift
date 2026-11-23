@@ -84,6 +84,8 @@ final class AppModel {
     @ObservationIgnored private let brightness = BrightnessMonitor()
     @ObservationIgnored private let bluetooth = BluetoothMonitor()
     @ObservationIgnored private var hudTask: Task<Void, Never>?
+    /// 노치가 닫히거나 알림이 사라져 작아질 때(창 다시 그리기용).
+    @ObservationIgnored var onCollapse: (() -> Void)?
 
     private init() {}
 
@@ -175,6 +177,7 @@ final class AppModel {
         guard state != .closed else { return }
         state = .closed
         isEditingText = false
+        onCollapse?()
         NSApp.keyWindow?.makeFirstResponder(nil)
     }
 
@@ -186,6 +189,7 @@ final class AppModel {
             try? await Task.sleep(for: .seconds(Self.duration(of: kind)))
             guard !Task.isCancelled else { return }
             self?.hud = nil
+            self?.onCollapse?()
         }
     }
 

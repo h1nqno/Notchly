@@ -5,6 +5,10 @@ enum NotchAnimation {
     static let open = Animation.spring(response: 0.42, dampingFraction: 0.82)
     /// 탭 전환 때 크기 변화. 살짝 튕기도록 감쇠를 낮춘다.
     static let resize = Animation.spring(response: 0.38, dampingFraction: 0.72)
+
+    /// 닫힐 때 안의 내용은 노치가 줄어들기 전에 빠르게 사라지게 한다.
+    /// (스프링과 같은 속도로 흐려지면 작아진 노치 안에 그래프가 잔상처럼 남는다.)
+    static let contentRemoval = AnyTransition.opacity.animation(.easeOut(duration: 0.09))
 }
 
 struct NotchRootView: View {
@@ -43,7 +47,7 @@ struct NotchRootView: View {
                     .transition(
                         .asymmetric(
                             insertion: .offset(y: -18).combined(with: .opacity).combined(with: .scale(scale: 0.85, anchor: .top)),
-                            removal: .offset(y: -12).combined(with: .opacity)
+                            removal: NotchAnimation.contentRemoval
                         )
                     )
             }
@@ -63,11 +67,17 @@ struct NotchRootView: View {
     private var content: some View {
         if model.state == .open {
             OpenNotchView()
-                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+                .transition(.asymmetric(
+                    insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .top)),
+                    removal: NotchAnimation.contentRemoval
+                ))
         } else if let hud = model.hud {
             if case let .device(device) = hud.kind {
                 DeviceHUDView(device: device)
-                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.9, anchor: .top)),
+                        removal: NotchAnimation.contentRemoval
+                    ))
             } else {
                 HUDWingsView(event: hud)
                     .transition(.opacity)
