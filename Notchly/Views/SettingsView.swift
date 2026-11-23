@@ -655,11 +655,10 @@ private struct AboutPane: View {
         Form {
             Section {
                 HStack(spacing: 14) {
-                    Image(systemName: "rectangle.topthird.inset.filled")
-                        .font(.system(size: 30))
-                        .foregroundStyle(.white)
-                        .frame(width: 56, height: 56)
-                        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.black))
+                    // 앱 아이콘을 그대로 쓴다(Assets.xcassets/AppIcon).
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable()
+                        .frame(width: 64, height: 64)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Notchly").font(.title2.weight(.semibold))
                         Text("버전 \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")

@@ -5,9 +5,9 @@ cd "$(dirname "$0")/.."
 
 xcodegen generate --quiet
 xcodebuild -project Notchly.xcodeproj -scheme Notchly -configuration Debug \
-  -derivedDataPath build/DerivedData build -quiet
+  -derivedDataPath build/DerivedData.noindex build -quiet
 
-APP="build/DerivedData/Build/Products/Debug/Notchly.app"
+APP="build/DerivedData.noindex/Build/Products/Debug/Notchly.app"
 pkill -x Notchly 2>/dev/null || true
 sleep 0.3
 open "$APP"

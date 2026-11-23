@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP_NAME="Notchly"
-BUILD_DIR="build/Release"
+BUILD_DIR="build/Release.noindex"  # .noindex: Spotlight 검색에서 빠진다
 DIST_DIR="dist"
 
 echo "▶ 프로젝트 생성"

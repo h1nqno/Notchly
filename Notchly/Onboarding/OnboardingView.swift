@@ -66,16 +66,23 @@ struct OnboardingView: View {
 // MARK: - 단계
 
 private struct StepHeader: View {
-    let symbol: String
+    /// nil이면 앱 아이콘을 보여 준다.
+    var symbol: String?
     let title: String
     let subtitle: String
 
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: symbol)
-                .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(.tint)
-                .padding(.bottom, 2)
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: 34, weight: .semibold))
+                    .foregroundStyle(.tint)
+                    .padding(.bottom, 2)
+            } else {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(width: 88, height: 88)
+            }
             Text(title).font(.title2.weight(.bold))
             Text(subtitle)
                 .font(.callout)
@@ -92,7 +99,7 @@ private struct WelcomeStep: View {
     var body: some View {
         VStack(spacing: 24) {
             StepHeader(
-                symbol: "rectangle.topthird.inset.filled",
+                symbol: nil,
                 title: "Notchly에 오신 걸 환영해요",
                 subtitle: "노치를 음악, 시스템 상태, 파일 트레이, 타이머, Claude Code 알림을 보여 주는 작은 공간으로 바꿔 줘요."
             )

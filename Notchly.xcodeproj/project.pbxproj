@@ -38,6 +38,7 @@
 		8D14B9016AA1ACFAE9E4C3F5 /* FullscreenDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E1F4316ECE6993CFED4B98C /* FullscreenDetector.swift */; };
 		930F53FD1E4FA552E8F32792 /* NotchlyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE32B9742E2CE8279D6C9D35 /* NotchlyApp.swift */; };
 		950C2E9999B3C0B20747A19F /* NotchWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0941B59148FEA78F3B16601 /* NotchWindowController.swift */; };
+		9B342D24D911955DEE44F06E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F7F1219ADBBA1D4AD10792EE /* Assets.xcassets */; };
 		A92EBE858329B3D2F275DE76 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAD2F2ADA35CF4C153894675 /* SettingsView.swift */; };
 		AC6268A1F7C5C7201DC4A107 /* NotchPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6200F4E191AF88E9AC56D361 /* NotchPanel.swift */; };
 		B8EBAB5F939E21A5081D9E45 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5384A52A4C1A00923E35D428 /* OnboardingView.swift */; };
@@ -95,6 +96,7 @@
 		EE94C07CD1294DC9AB2E2275 /* WeatherStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherStore.swift; sourceTree = "<group>"; };
 		F3CF9433BC7F1C5A526923AD /* FocusTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusTabView.swift; sourceTree = "<group>"; };
 		F6434DA3DF382500EDE2CF72 /* AudioDeviceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDeviceStore.swift; sourceTree = "<group>"; };
+		F7F1219ADBBA1D4AD10792EE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F9636E44131811903BA290C3 /* ClaudeSessionsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeSessionsStore.swift; sourceTree = "<group>"; };
 		FA95C33CA1A6D6BB7891EA02 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		FAD2F2ADA35CF4C153894675 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -138,6 +140,7 @@
 		36097368F4002C697C6ADB1F /* Notchly */ = {
 			isa = PBXGroup;
 			children = (
+				F7F1219ADBBA1D4AD10792EE /* Assets.xcassets */,
 				894B8934AA5160EE35C335EA /* Info.plist */,
 				9BEE22DE195B31BA384BEA89 /* App */,
 				C5CD857539C83F9354B68674 /* Core */,
@@ -293,6 +296,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9B342D24D911955DEE44F06E /* Assets.xcassets in Resources */,
 				14D5B22DD1F7AE465DEFF7DB /* claude-hook.sh in Resources */,
 				0AE3DE5E5C19C86BDAC84593 /* claude-statusline.sh in Resources */,
 			);
