@@ -14,6 +14,7 @@ struct OpenNotchView: View {
                 case .tray: TrayTabView().transition(tabTransition)
                 case .clipboard: ClipboardTabView().transition(tabTransition)
                 case .focus: FocusTabView().transition(tabTransition)
+                case .shortcuts: ShortcutsTabView().transition(tabTransition)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

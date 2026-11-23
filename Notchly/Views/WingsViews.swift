@@ -31,8 +31,13 @@ struct HUDWingsView: View {
                 .font(.system(size: 11, weight: .medium))
                 .lineLimit(1)
                 .truncationMode(.tail)
-        case .device:
+        case .device, .claudeDone:
             EmptyView()
+        case let .downloadDone(name):
+            Text(name)
+                .font(.system(size: 11, weight: .medium))
+                .lineLimit(1)
+                .truncationMode(.middle)
         case .timerFinished:
             Text("완료")
                 .font(.system(size: 12, weight: .semibold))
@@ -54,6 +59,10 @@ struct HUDWingsView: View {
             return name.localizedCaseInsensitiveContains("airpods") ? "airpods" : "headphones"
         case let .device(device):
             return device.symbol
+        case .downloadDone:
+            return "checkmark.circle.fill"
+        case .claudeDone:
+            return "sparkle"
         case .timerFinished:
             return "timer"
         }
@@ -63,6 +72,7 @@ struct HUDWingsView: View {
         switch event.kind {
         case let .power(_, charging): charging ? .green : .white
         case .timerFinished: .orange
+        case .downloadDone: .green
         case let .bluetooth(_, connected): connected ? .blue : .gray
         default: .white
         }
@@ -105,11 +115,39 @@ struct LiveActivityWingsView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.orange)
             } trailing: {
-                Text(model.timer.remainingText)
+                Text(model.timers.soonest.map { TimersStore.format($0.remaining(at: model.timers.now)) } ?? "")
                     .font(.system(size: 11, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.orange)
                     .lineLimit(1)
                     .fixedSize()
+            }
+        case .download:
+            WingsLayout {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.blue)
+                    .symbolEffect(.pulse)
+            } trailing: {
+                if let download = model.downloads.primary {
+                    if let fraction = download.fraction {
+                        ZStack {
+                            Circle().stroke(.white.opacity(0.2), lineWidth: 2.5)
+                            Circle()
+                                .trim(from: 0, to: fraction)
+                                .stroke(.blue, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                                .animation(.linear(duration: 0.5), value: fraction)
+                        }
+                        .frame(width: 16, height: 16)
+                        .help("\(download.name) \(Int(fraction * 100))%")
+                    } else {
+                        Text(DownloadsMonitor.formatBytes(download.bytes))
+                            .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(.blue)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
             }
         }
     }
@@ -229,5 +267,53 @@ private struct BatteryRing: View {
                 .font(.system(size: 8))
                 .foregroundStyle(.white.opacity(0.5))
         }
+    }
+}
+
+/// Claude Code 작업이 끝났을 때 노치 아래로 펼쳐지는 알림.
+struct ClaudeDoneHUDView: View {
+    @Environment(AppModel.self) private var model
+    let project: String
+    let summary: String
+    private let accent = Color(red: 0.85, green: 0.47, blue: 0.34)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear.frame(height: model.notchSize.height)
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().fill(accent.opacity(0.18))
+                    Image(systemName: "sparkle")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(accent)
+                        .symbolEffect(.bounce, value: project + summary)
+                }
+                .frame(width: 46, height: 46)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text("Claude Code 작업 완료")
+                            .font(.system(size: 13, weight: .semibold))
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.green)
+                    }
+                    Text(project)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(accent)
+                        .lineLimit(1)
+                    if !summary.isEmpty {
+                        Text(summary)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.white.opacity(0.6))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 20)
+            .frame(maxHeight: .infinity)
+        }
+        .foregroundStyle(.white)
     }
 }

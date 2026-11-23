@@ -6,7 +6,7 @@ enum NotchState: Equatable {
 }
 
 enum NotchTab: String, CaseIterable, Identifiable {
-    case home, media, tray, clipboard, focus
+    case home, media, tray, clipboard, focus, shortcuts
     var id: String { rawValue }
 
     var title: String {
@@ -16,6 +16,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
         case .tray: "트레이"
         case .clipboard: "클립보드"
         case .focus: "집중"
+        case .shortcuts: "단축어"
         }
     }
 
@@ -26,6 +27,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
         case .tray: "tray.full.fill"
         case .clipboard: "doc.on.clipboard.fill"
         case .focus: "timer"
+        case .shortcuts: "square.stack.3d.up.fill"
         }
     }
 }
@@ -39,7 +41,10 @@ struct HUDEvent: Equatable {
         case bluetooth(name: String, connected: Bool)
         /// 오디오 기기 연결: 노치가 아래로 펼쳐지며 배터리를 보여 준다.
         case device(AudioDevice)
-        case timerFinished
+        case timerFinished(label: String)
+        case downloadDone(name: String)
+        /// Claude Code가 응답을 마침: 노치가 아래로 펼쳐지며 프로젝트와 마지막 응답 첫 줄을 보여 준다.
+        case claudeDone(project: String, summary: String)
     }
     let kind: Kind
     let id = UUID()
@@ -49,6 +54,7 @@ struct HUDEvent: Equatable {
 enum LiveActivity: Equatable {
     case media
     case timer
+    case download
 }
 
 @MainActor
@@ -73,12 +79,15 @@ final class AppModel {
     let clipboard = ClipboardStore()
     let calendar = CalendarStore()
     let weather = WeatherStore()
-    let timer = FocusTimer()
+    let timers = TimersStore()
     let todos = TodoStore()
     let power = PowerMonitor()
     let claude = ClaudeLimitsStore()
     let stats = SystemStats()
     let devices = AudioDeviceStore()
+    let downloads = DownloadsMonitor()
+    let shortcuts = ShortcutsStore()
+    @ObservationIgnored private let claudeEvents = ClaudeEventsWatcher()
 
     @ObservationIgnored private let volume = VolumeMonitor()
     @ObservationIgnored private let brightness = BrightnessMonitor()
@@ -97,7 +106,18 @@ final class AppModel {
         claude.start()
         stats.start(settings: settings)
 
-        timer.onFinish = { [weak self] in self?.showHUD(.timerFinished) }
+        timers.start(settings: settings)
+        timers.onFinish = { [weak self] label in self?.showHUD(.timerFinished(label: label)) }
+
+        downloads.onFinish = { [weak self] name in self?.showHUD(.downloadDone(name: name)) }
+        downloads.start(settings: settings)
+
+        claudeEvents.onEvent = { [weak self] event in
+            guard let self, self.settings.claudeDoneAlert else { return }
+            if self.settings.claudeDoneSound { NSSound(named: "Hero")?.play() }
+            self.showHUD(.claudeDone(project: event.project, summary: event.summary))
+        }
+        claudeEvents.start()
 
         volume.onChange = { [weak self] level, muted in
             Task { @MainActor in
@@ -197,20 +217,31 @@ final class AppModel {
         switch kind {
         case .timerFinished: 4
         case .device: 5
+        case .downloadDone: 3
+        case .claudeDone: 6
         default: 1.8
         }
     }
 
     // MARK: - 크기
 
+    /// 실제 노치 폭에 설정의 폭 보정을 더한 값.
+    var closedNotchWidth: CGFloat { max(notchSize.width + CGFloat(settings.notchWidthAdjust), 80) }
+
+    /// 유리 테마는 열렸을 때와 크게 펼친 알림에만 쓴다(닫힌 노치는 실제 노치와 이어지도록 항상 검정).
+    var usesGlass: Bool { settings.theme == "glass" && (state == .open || isExpandedHUD) }
+
     /// 연결 알림처럼 노치 아래로 크게 펼쳐지는 알림인지.
     var isExpandedHUD: Bool {
-        if case .device? = hud?.kind { return true }
-        return false
+        switch hud?.kind {
+        case .device?, .claudeDone?: return true
+        default: return false
+        }
     }
 
     var liveActivity: LiveActivity? {
-        if settings.activityTimer && timer.isRunning { return .timer }
+        if settings.activityTimer && timers.isRunning { return .timer }
+        if settings.downloadsActivity && downloads.primary != nil { return .download }
         if settings.activityMedia && media.isPlaying { return .media }
         return nil
     }
@@ -238,7 +269,7 @@ final class AppModel {
             if isExpandedHUD {
                 return CGSize(width: max(notchSize.width + 200, 420), height: notchSize.height + 76)
             }
-            return CGSize(width: notchSize.width + wingWidth * 2, height: notchSize.height)
+            return CGSize(width: closedNotchWidth + wingWidth * 2, height: notchSize.height)
         }
     }
 
@@ -247,7 +278,7 @@ final class AppModel {
         return isExpandedHUD ? 10 : NotchGeometry.closedTopRadius
     }
     var bottomRadius: CGFloat {
-        if state == .open { return NotchGeometry.openBottomRadius }
+        if state == .open { return CGFloat(settings.openCornerRadius) }
         return isExpandedHUD ? 24 : NotchGeometry.closedBottomRadius
     }
 

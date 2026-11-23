@@ -32,6 +32,8 @@
 	<string>Notchly는 AirPods 등 블루투스 기기가 연결되거나 해제될 때 노치에 표시합니다.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Notchly는 다가오는 일정을 노치에 표시합니다. 일정 정보는 이 Mac 밖으로 나가지 않습니다.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Notchly는 다운로드 폴더에서 받는 중인 파일의 진행률을 노치에 표시합니다. 파일 이름과 크기만 읽습니다.</string>
 	<key>NSLocationUsageDescription</key>
 	<string>Notchly는 대략적인 위치로 날씨를 표시합니다.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

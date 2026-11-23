@@ -52,6 +52,30 @@ final class CalendarStore {
         }
     }
 
+    /// 기본 캘린더에 일정을 추가한다. minutes가 0이면 하루 종일. 실패하면 오류 문구를 돌려준다.
+    func addEvent(title: String, start: Date, minutes: Int) -> String? {
+        guard access == .granted else { return "캘린더 접근 권한이 필요해요" }
+        guard let calendar = store.defaultCalendarForNewEvents else { return "기본 캘린더를 찾을 수 없어요" }
+        let event = EKEvent(eventStore: store)
+        event.title = title
+        event.calendar = calendar
+        if minutes == 0 {
+            event.isAllDay = true
+            event.startDate = Calendar.current.startOfDay(for: start)
+            event.endDate = event.startDate
+        } else {
+            event.startDate = start
+            event.endDate = start.addingTimeInterval(TimeInterval(minutes * 60))
+        }
+        do {
+            try store.save(event, span: .thisEvent, commit: true)
+            reload()
+            return nil
+        } catch {
+            return "저장하지 못했어요: \(error.localizedDescription)"
+        }
+    }
+
     func openPrivacySettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") {
             NSWorkspace.shared.open(url)

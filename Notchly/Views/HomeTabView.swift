@@ -230,9 +230,14 @@ private struct ClaudeLimitsTile: View {
                         .foregroundStyle(.white.opacity(0.55))
                     Spacer()
                     if let updated = claude.updatedAt {
-                        Text(updated, format: .relative(presentation: .named))
-                            .font(.system(size: 8))
-                            .foregroundStyle(.white.opacity(0.35))
+                        let stale = claude.isStale(at: context.date)
+                        HStack(spacing: 2) {
+                            if stale { Image(systemName: "clock.badge.exclamationmark") }
+                            Text(updated, format: .relative(presentation: .named))
+                        }
+                        .font(.system(size: 8, weight: stale ? .semibold : .regular))
+                        .foregroundStyle(stale ? Color.orange : .white.opacity(0.35))
+                        .help(stale ? "오래된 값입니다. 터미널에서 Claude Code를 사용하면 갱신됩니다." : "마지막 갱신")
                     }
                 }
 
@@ -247,8 +252,8 @@ private struct ClaudeLimitsTile: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 case .ready:
-                    limitRow(title: "5시간", window: claude.fiveHour?.current(at: context.date), now: context.date, weekly: false)
-                    limitRow(title: "주간", window: claude.sevenDay?.current(at: context.date), now: context.date, weekly: true)
+                    limitRow(title: "5시간", stored: claude.fiveHour, now: context.date, weekly: false)
+                    limitRow(title: "주간", stored: claude.sevenDay, now: context.date, weekly: true)
                 }
                 Spacer(minLength: 0)
             }
@@ -259,7 +264,9 @@ private struct ClaudeLimitsTile: View {
     }
 
     @ViewBuilder
-    private func limitRow(title: String, window: ClaudeLimitsStore.Window?, now: Date, weekly: Bool) -> some View {
+    private func limitRow(title: String, stored: ClaudeLimitsStore.Window?, now: Date, weekly: Bool) -> some View {
+        let window = stored?.current(at: now)
+        let expired = stored?.isExpired(at: now) ?? false
         let used = window.map { min(max($0.usedPercent, 0), 100) }
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline) {
@@ -272,9 +279,9 @@ private struct ClaudeLimitsTile: View {
                         .foregroundStyle(color(for: used))
                         .contentTransition(.numericText())
                 } else {
-                    Text("정보 없음")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(0.4))
+                    Text(expired ? "갱신 필요" : "정보 없음")
+                        .font(.system(size: 10, weight: expired ? .semibold : .regular))
+                        .foregroundStyle(expired ? Color.orange : .white.opacity(0.4))
                 }
             }
             GeometryReader { proxy in
@@ -288,7 +295,7 @@ private struct ClaudeLimitsTile: View {
             .frame(height: 5)
             .animation(.snappy, value: used)
 
-            Text(resetText(window?.resetsAt, now: now, weekly: weekly))
+            Text(expired ? "리셋 지남 · 터미널 Claude Code로 갱신" : resetText(window?.resetsAt, now: now, weekly: weekly))
                 .font(.system(size: 9).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.45))
         }

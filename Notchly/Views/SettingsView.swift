@@ -1,15 +1,18 @@
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, tabs, activities, home, claude, clipboard, about
+    case general, appearance, tabs, activities, home, timer, shortcuts, claude, clipboard, about
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .general: "일반"
+        case .appearance: "외형"
         case .tabs: "탭"
         case .activities: "라이브 액티비티·알림"
         case .home: "홈"
+        case .timer: "타이머"
+        case .shortcuts: "단축어"
         case .claude: "Claude"
         case .clipboard: "클립보드·트레이"
         case .about: "정보"
@@ -19,9 +22,12 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .general: "gearshape.fill"
+        case .appearance: "paintbrush.fill"
         case .tabs: "rectangle.split.3x1.fill"
         case .activities: "bell.badge.fill"
         case .home: "gauge.with.dots.needle.67percent"
+        case .timer: "timer"
+        case .shortcuts: "square.stack.3d.up.fill"
         case .claude: "sparkle"
         case .clipboard: "doc.on.clipboard.fill"
         case .about: "info.circle.fill"
@@ -31,9 +37,12 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .general: .gray
+        case .appearance: .pink
         case .tabs: .blue
         case .activities: .red
         case .home: .green
+        case .timer: .orange
+        case .shortcuts: .indigo
         case .claude: Color(red: 0.85, green: 0.47, blue: 0.34)
         case .clipboard: .purple
         case .about: .secondary
@@ -41,12 +50,22 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     }
 }
 
+/// 설정 창에서 보여 줄 항목(다른 곳에서 특정 항목을 바로 열 때 쓴다).
+@MainActor
+@Observable
+final class SettingsRouter {
+    static let shared = SettingsRouter()
+    var pane: SettingsPane = .general
+}
+
 struct SettingsView: View {
-    @State private var pane: SettingsPane = .general
+    @Bindable private var router = SettingsRouter.shared
+
+    private var pane: SettingsPane { router.pane }
 
     var body: some View {
         NavigationSplitView {
-            List(SettingsPane.allCases, selection: $pane) { pane in
+            List(SettingsPane.allCases, selection: $router.pane) { pane in
                 Label {
                     Text(pane.title)
                 } icon: {
@@ -63,18 +82,43 @@ struct SettingsView: View {
             Group {
                 switch pane {
                 case .general: GeneralPane()
+                case .appearance: AppearancePane()
                 case .tabs: TabsPane()
                 case .activities: ActivitiesPane()
                 case .home: HomePane()
+                case .timer: TimerPane()
+                case .shortcuts: ShortcutsPane()
                 case .claude: ClaudePane()
                 case .clipboard: ClipboardPane()
                 case .about: AboutPane()
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(pane.title)
+            .modifier(HiddenToolbarTitle())
+            // 제목은 툴바 항목(유리 캡슐 배경이 붙음) 대신 오른쪽 내용 영역 가운데,
+            // 신호등 버튼과 같은 높이에 직접 그린다.
+            .overlay(alignment: .top) {
+                Text(pane.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 52)
+                    .ignoresSafeArea(edges: .top)
+                    .allowsHitTesting(false)
+            }
         }
         .frame(minWidth: 680, minHeight: 460)
+    }
+}
+
+/// 기본 제목(왼쪽)을 숨긴다.
+private struct HiddenToolbarTitle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.toolbar(removing: .title)
+        } else {
+            content.navigationTitle("")
+        }
     }
 }
 
@@ -122,10 +166,137 @@ private struct GeneralPane: View {
             } footer: {
                 Text("끄면 노치를 클릭했을 때만 열립니다. 파일을 끌어오면 언제나 트레이가 열립니다.")
             }
+            Section {
+                Toggle("전체 화면 앱에서는 노치 숨기기", isOn: $settings.hideInFullscreen)
+            } header: {
+                Text("화면")
+            } footer: {
+                Text("영상이나 게임을 전체 화면으로 볼 때 노치가 가리지 않게 합니다.")
+            }
             Section("피드백") {
                 Toggle("햅틱 피드백", isOn: $settings.haptics)
             }
         }
+    }
+}
+
+// MARK: - 외형
+
+private struct AppearancePane: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        Form {
+            Section {
+                Picker("테마", selection: $settings.theme) {
+                    Text("검정").tag("black")
+                    Text("유리").tag("glass")
+                }
+                .pickerStyle(.segmented)
+                Toggle("그림자", isOn: $settings.shadowEnabled)
+            } header: {
+                Text("열린 노치")
+            } footer: {
+                Text("유리 테마는 뒤 화면이 흐리게 비칩니다. 닫힌 노치는 실제 노치와 이어지도록 항상 검정입니다.")
+            }
+            Section("크기") {
+                LabeledContent("열린 노치 모서리") {
+                    HStack {
+                        Slider(value: $settings.openCornerRadius, in: 12...40, step: 1)
+                            .frame(width: 180)
+                        Text("\(Int(settings.openCornerRadius))")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 36, alignment: .trailing)
+                    }
+                }
+                LabeledContent("닫힌 노치 폭 보정") {
+                    HStack {
+                        Slider(value: $settings.notchWidthAdjust, in: -30...60, step: 1)
+                            .frame(width: 180)
+                        Text(String(format: "%+d", Int(settings.notchWidthAdjust)))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 36, alignment: .trailing)
+                    }
+                }
+                Button("기본값으로") {
+                    settings.openCornerRadius = 26
+                    settings.notchWidthAdjust = 0
+                    settings.theme = "black"
+                    settings.shadowEnabled = true
+                }
+            }
+        }
+    }
+}
+
+// MARK: - 타이머
+
+private struct TimerPane: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.settings
+        Form {
+            Section {
+                Picker("알람 소리", selection: $settings.alarmSound) {
+                    ForEach(TimersStore.sounds, id: \.self) { Text($0).tag($0) }
+                }
+                Stepper("반복 \(settings.alarmRepeat)번", value: $settings.alarmRepeat, in: 1...10)
+                Button("미리 듣기") { model.timers.playAlarm() }
+            } header: {
+                Text("타이머가 끝나면")
+            } footer: {
+                Text("집중 탭에서 시간을 맞추고 시작하면 타이머가 여러 개 동시에 돌아갑니다.")
+            }
+        }
+    }
+}
+
+// MARK: - 단축어
+
+private struct ShortcutsPane: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let settings = model.settings
+        let store = model.shortcuts
+        Form {
+            Section {
+                if store.isLoading && store.all.isEmpty {
+                    ProgressView().controlSize(.small)
+                } else if store.all.isEmpty {
+                    Text("단축어 앱에 만든 단축어가 없어요")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(store.all, id: \.self) { name in
+                        Toggle(name, isOn: Binding(
+                            get: { settings.pinnedShortcuts.contains(name) },
+                            set: { pinned in
+                                if pinned {
+                                    if !settings.pinnedShortcuts.contains(name) { settings.pinnedShortcuts.append(name) }
+                                } else {
+                                    settings.pinnedShortcuts.removeAll { $0 == name }
+                                }
+                            }
+                        ))
+                    }
+                }
+            } header: {
+                HStack {
+                    Text("단축어 탭에 고정")
+                    Spacer()
+                    Button("새로고침") { store.reload() }
+                        .buttonStyle(.link)
+                        .font(.caption)
+                }
+            } footer: {
+                Text("고정한 순서대로 노치의 단축어 탭에 버튼이 생깁니다.")
+            }
+        }
+        .onAppear { store.reload() }
     }
 }
 
@@ -167,6 +338,7 @@ private struct ActivitiesPane: View {
             Section {
                 Toggle(isOn: $settings.activityMedia) { Label("음악 재생 중", systemImage: "music.note") }
                 Toggle(isOn: $settings.activityTimer) { Label("타이머 진행 중", systemImage: "timer") }
+                Toggle(isOn: $settings.downloadsActivity) { Label("다운로드 진행 중", systemImage: "arrow.down.circle") }
             } header: {
                 Text("닫힌 노치 양옆에 계속 표시")
             }
@@ -222,21 +394,26 @@ private struct HomePane: View {
 
 private struct ClaudePane: View {
     @Environment(AppModel.self) private var model
-    @State private var copied = false
+    @State private var copied: String?
 
-    private var installCommand: String {
-        // 앱 번들이 저장소의 build 폴더 안에 있을 때 저장소 경로를 찾아 쓴다.
+    /// 앱 번들이 저장소의 build 폴더 안에 있을 때 저장소의 scripts 경로를 찾아 쓴다.
+    private func script(_ name: String) -> String {
         let bundle = Bundle.main.bundleURL.path
         if let range = bundle.range(of: "/build/") {
-            return String(bundle[..<range.lowerBound]) + "/scripts/install-claude-statusline.sh"
+            return String(bundle[..<range.lowerBound]) + "/scripts/" + name
         }
-        return "scripts/install-claude-statusline.sh"
+        return "scripts/" + name
+    }
+
+    private var hookInstalled: Bool {
+        FileManager.default.fileExists(atPath: NSHomeDirectory() + "/.claude/notchly-hook.sh")
     }
 
     var body: some View {
+        @Bindable var settings = model.settings
         let claude = model.claude
         Form {
-            Section("상태") {
+            Section("사용량") {
                 LabeledContent("연결") {
                     if claude.status == .ready {
                         Label("연결됨", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
@@ -255,31 +432,47 @@ private struct ClaudePane: View {
                 if let week = claude.sevenDay?.current(at: .now) {
                     LabeledContent("주간 사용") { Text("\(Int(week.usedPercent.rounded()))%").monospacedDigit() }
                 }
-            }
-            Section {
-                Text("Claude Code 상태 표시줄이 받는 요금제 사용률(Pro·Max)을 Notchly가 읽습니다. 아래 명령을 터미널에서 한 번 실행하면 연결되고, 이후 터미널에서 Claude Code를 쓸 때마다 값이 갱신됩니다.")
+                Text("Claude Code 상태 표시줄이 받는 요금제 사용률(Pro·Max)을 읽습니다. 아래 명령을 터미널에서 한 번 실행하면 연결되고, 터미널에서 Claude Code를 쓸 때마다 갱신됩니다.")
+                    .font(.callout)
                     .foregroundStyle(.secondary)
-                HStack {
-                    Text(installCommand)
-                        .font(.system(.caption, design: .monospaced))
-                        .textSelection(.enabled)
-                        .lineLimit(2)
-                    Spacer()
-                    Button(copied ? "복사됨" : "복사") {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(installCommand, forType: .string)
-                        copied = true
+                commandRow(script("install-claude-statusline.sh"))
+            }
+
+            Section {
+                Toggle("작업이 끝나면 노치에 알림", isOn: $settings.claudeDoneAlert)
+                Toggle("알림 소리", isOn: $settings.claudeDoneSound)
+                    .disabled(!settings.claudeDoneAlert)
+                LabeledContent("훅 연결") {
+                    if hookInstalled {
+                        Label("연결됨", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    } else {
+                        Label("연결 필요", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange)
                     }
                 }
-                Button("한도 파일 Finder에서 보기") {
-                    NSWorkspace.shared.activateFileViewerSelecting([ClaudeLimitsStore.fileURL])
-                }
-                .disabled(claude.status != .ready)
+                Text("Claude Code가 응답을 마칠 때 실행되는 훅(Stop)으로 알림을 받습니다. 아래 명령을 터미널에서 한 번 실행한 뒤 Claude Code 세션을 새로 시작하세요.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                commandRow(script("install-claude-hook.sh"))
             } header: {
-                Text("연결 방법")
+                Text("작업 완료 알림")
             }
         }
         .onAppear { claude.reload() }
+    }
+
+    private func commandRow(_ command: String) -> some View {
+        HStack {
+            Text(command)
+                .font(.system(.caption, design: .monospaced))
+                .textSelection(.enabled)
+                .lineLimit(2)
+            Spacer()
+            Button(copied == command ? "복사됨" : "복사") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(command, forType: .string)
+                copied = command
+            }
+        }
     }
 }
 

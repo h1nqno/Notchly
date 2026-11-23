@@ -61,6 +61,27 @@ final class AppSettings {
     var hiddenTiles: Set<String> { didSet { save(Array(hiddenTiles), "home.hiddenTiles") } }
     var statsInterval: Double { didSet { save(statsInterval, "home.statsInterval") } }
 
+    // 화면·외형
+    var hideInFullscreen: Bool { didSet { save(hideInFullscreen, "general.hideInFullscreen") } }
+    var theme: String { didSet { save(theme, "appearance.theme") } }          // "black" | "glass"
+    var openCornerRadius: Double { didSet { save(openCornerRadius, "appearance.corner") } }
+    var shadowEnabled: Bool { didSet { save(shadowEnabled, "appearance.shadow") } }
+    var notchWidthAdjust: Double { didSet { save(notchWidthAdjust, "appearance.widthAdjust") } }
+
+    // 다운로드
+    var downloadsActivity: Bool { didSet { save(downloadsActivity, "activity.downloads") } }
+
+    // 타이머 알람
+    var alarmSound: String { didSet { save(alarmSound, "timer.sound") } }
+    var alarmRepeat: Int { didSet { save(alarmRepeat, "timer.repeat") } }
+
+    // 단축어
+    var pinnedShortcuts: [String] { didSet { save(pinnedShortcuts, "shortcuts.pinned") } }
+
+    // Claude Code 작업 완료 알림
+    var claudeDoneAlert: Bool { didSet { save(claudeDoneAlert, "claude.doneAlert") } }
+    var claudeDoneSound: Bool { didSet { save(claudeDoneSound, "claude.doneSound") } }
+
     // 클립보드
     var clipboardEnabled: Bool { didSet { save(clipboardEnabled, "clipboard.enabled") } }
     var clipboardLimit: Int { didSet { save(clipboardLimit, "clipboard.limit") } }
@@ -84,6 +105,17 @@ final class AppSettings {
         hudBluetooth = bool("hud.bluetooth")
         hiddenTiles = Set(d.stringArray(forKey: "home.hiddenTiles") ?? [])
         statsInterval = d.object(forKey: "home.statsInterval") as? Double ?? 2
+        hideInFullscreen = bool("general.hideInFullscreen")
+        theme = d.string(forKey: "appearance.theme") ?? "black"
+        openCornerRadius = d.object(forKey: "appearance.corner") as? Double ?? 26
+        shadowEnabled = bool("appearance.shadow")
+        notchWidthAdjust = d.object(forKey: "appearance.widthAdjust") as? Double ?? 0
+        downloadsActivity = bool("activity.downloads")
+        alarmSound = d.string(forKey: "timer.sound") ?? "Glass"
+        alarmRepeat = d.object(forKey: "timer.repeat") as? Int ?? 3
+        pinnedShortcuts = d.stringArray(forKey: "shortcuts.pinned") ?? []
+        claudeDoneAlert = bool("claude.doneAlert")
+        claudeDoneSound = bool("claude.doneSound", false)
         clipboardEnabled = bool("clipboard.enabled")
         clipboardLimit = d.object(forKey: "clipboard.limit") as? Int ?? 40
     }

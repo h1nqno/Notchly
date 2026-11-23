@@ -13,7 +13,8 @@ enum NotchGeometry {
         case .media: CGSize(width: 720, height: 196)
         case .tray: CGSize(width: 560, height: 178)
         case .clipboard: CGSize(width: 680, height: 178)
-        case .focus: CGSize(width: 680, height: 186)
+        case .focus: CGSize(width: 840, height: 186)
+        case .shortcuts: CGSize(width: 600, height: 170)
         }
     }
 

@@ -20,9 +20,8 @@ struct NotchRootView: View {
 
         VStack(spacing: NotchGeometry.menuGap) {
             ZStack(alignment: .top) {
-                NotchShape(topRadius: top, bottomRadius: model.bottomRadius)
-                    .fill(.black)
-                    .shadow(color: .black.opacity(model.state == .open ? 0.45 : 0), radius: 14, y: 6)
+                NotchBackground(glass: model.usesGlass, shape: NotchShape(topRadius: top, bottomRadius: model.bottomRadius))
+                    .shadow(color: .black.opacity(model.state == .open && model.settings.shadowEnabled ? 0.45 : 0), radius: 14, y: 6)
 
                 content
                     .padding(.horizontal, top)
@@ -60,6 +59,8 @@ struct NotchRootView: View {
         .animation(NotchAnimation.open, value: model.hud)
         .animation(NotchAnimation.open, value: model.liveActivity)
         .animation(NotchAnimation.open, value: model.notchSize)
+        .animation(NotchAnimation.resize, value: model.settings.openCornerRadius)
+        .animation(NotchAnimation.resize, value: model.settings.notchWidthAdjust)
         .preferredColorScheme(.dark)
     }
 
@@ -74,6 +75,12 @@ struct NotchRootView: View {
         } else if let hud = model.hud {
             if case let .device(device) = hud.kind {
                 DeviceHUDView(device: device)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.9, anchor: .top)),
+                        removal: NotchAnimation.contentRemoval
+                    ))
+            } else if case let .claudeDone(project, summary) = hud.kind {
+                ClaudeDoneHUDView(project: project, summary: summary)
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .scale(scale: 0.9, anchor: .top)),
                         removal: NotchAnimation.contentRemoval
@@ -152,12 +159,33 @@ struct WingsLayout<Leading: View, Trailing: View>: View {
             leading
                 .frame(width: model.wingWidth, alignment: .leading)
                 .padding(.leading, 6)
-            Spacer(minLength: model.notchSize.width - 12)
+            Spacer(minLength: model.closedNotchWidth - 12)
             trailing
                 .frame(width: model.wingWidth, alignment: .trailing)
                 .padding(.trailing, 6)
         }
         .frame(height: model.notchSize.height)
         .foregroundStyle(.white)
+    }
+}
+
+/// 노치 배경. 검정 또는 뒤 화면이 흐리게 비치는 유리.
+/// 두 배경을 갈아 끼우지 않고 항상 겹쳐 둔 채 투명도만 바꾼다.
+/// 그래서 노치 크기와 같은 스프링으로 함께 움직이고, 열고 닫을 때 끊기지 않는다.
+struct NotchBackground: View {
+    let glass: Bool
+    let shape: NotchShape
+
+    var body: some View {
+        ZStack {
+            shape.fill(.ultraThinMaterial)
+                .opacity(glass ? 1 : 0)
+            shape.fill(Color.black.opacity(glass ? 0.45 : 1))
+            shape.stroke(
+                LinearGradient(colors: [.white.opacity(0.2), .white.opacity(0.03)], startPoint: .top, endPoint: .bottom),
+                lineWidth: 1
+            )
+            .opacity(glass ? 1 : 0)
+        }
     }
 }

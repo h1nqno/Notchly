@@ -12,6 +12,9 @@ final class NotchWindowController {
     private var pollTimer: Timer?
     private var openWork: DispatchWorkItem?
     private var closeWork: DispatchWorkItem?
+    private var fullscreenTimer: Timer?
+    /// 전체 화면 앱 때문에 노치를 숨긴 상태.
+    private var hiddenForFullscreen = false
 
     init(model: AppModel) {
         self.model = model
@@ -49,16 +52,48 @@ final class NotchWindowController {
         // 노치 우클릭 메뉴.
         if let rightClick = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown, handler: { [weak self] event in
             MainActor.assumeIsolated {
-                guard let self, event.window === self.panel, self.isInsideNotch() else { return event }
+                guard let self, !self.hiddenForFullscreen, event.window === self.panel, self.isInsideNotch() else { return event }
                 self.showContextMenu(for: event)
                 return nil
             }
         }) {
             monitors.append(rightClick)
         }
+        // 전체 화면 앱이 앞에 오면 노치를 숨긴다.
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
+            workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    // 공간 전환 애니메이션이 끝난 뒤에 확인한다.
+                    self?.updateFullscreen()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                        MainActor.assumeIsolated { self?.updateFullscreen() }
+                    }
+                }
+            }
+        }
+        fullscreenTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateFullscreen() }
+        }
         // 이벤트가 오지 않는 경우(HUD 크기 변화, 커서 순간 이동 등)를 위한 보조 확인.
         pollTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateMouse() }
+        }
+    }
+
+    private func updateFullscreen() {
+        guard let screen else { return }
+        let hide = model.settings.hideInFullscreen && model.state == .closed
+            && FullscreenDetector.isFullscreen(on: screen)
+        guard hide != hiddenForFullscreen else { return }
+        hiddenForFullscreen = hide
+        if hide {
+            cancel(&openWork)
+            panel.ignoresMouseEvents = true
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            panel.animator().alphaValue = hide ? 0 : 1
         }
     }
 
@@ -100,7 +135,7 @@ final class NotchWindowController {
     }
 
     private func updateMouse() {
-        guard let rect = activeRect() else { return }
+        guard !hiddenForFullscreen, let rect = activeRect() else { return }
         let location = NSEvent.mouseLocation
         let buttonDown = NSEvent.pressedMouseButtons & 1 != 0
 

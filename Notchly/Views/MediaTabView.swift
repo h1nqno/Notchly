@@ -97,17 +97,38 @@ struct MediaCardView: View {
 
 struct CalendarCardView: View {
     @Environment(AppModel.self) private var model
+    @State private var adding = false
 
     var body: some View {
+        if adding {
+            NewEventForm { adding = false }
+                .card()
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
         let calendar = model.calendar
-        VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(Date.now, format: .dateTime.month().day().weekday(.abbreviated))
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
-                Image(systemName: "calendar")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.5))
+                if calendar.access == .granted {
+                    Button { adding = true } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 10, weight: .bold))
+                            .frame(width: 20, height: 20)
+                            .background(Circle().fill(.white.opacity(0.12)))
+                    }
+                    .buttonStyle(.plain)
+                    .help("일정 추가")
+                } else {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
             }
 
             switch calendar.access {
@@ -154,6 +175,90 @@ struct CalendarCardView: View {
             Spacer(minLength: 0)
         }
         .card()
+    }
+}
+
+/// 노치에서 바로 일정을 만든다.
+private struct NewEventForm: View {
+    @Environment(AppModel.self) private var model
+    let onDone: () -> Void
+
+    @State private var title = ""
+    @State private var start = NewEventForm.nextHalfHour()
+    @State private var minutes = 60
+    @State private var error: String?
+    @FocusState private var titleFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("새 일정")
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                Button("취소", action: onDone)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+            TextField("제목", text: $title)
+                .textFieldStyle(.plain)
+                .font(.system(size: 11))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .background(RoundedRectangle(cornerRadius: 6).fill(.white.opacity(0.08)))
+                .focused($titleFocused)
+                .onSubmit(save)
+            DatePicker("", selection: $start, displayedComponents: [.date, .hourAndMinute])
+                .datePickerStyle(.field)
+                .labelsHidden()
+                .font(.system(size: 11))
+            HStack(spacing: 4) {
+                ForEach([(30, "30분"), (60, "1시간"), (120, "2시간"), (0, "종일")], id: \.0) { value, label in
+                    Button(label) { minutes = value }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 10, weight: .semibold))
+                        .padding(.horizontal, 6)
+                        .frame(height: 20)
+                        .background(Capsule().fill(minutes == value ? Color.blue : .white.opacity(0.1)))
+                }
+                Spacer()
+                Button("추가", action: save)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .bold))
+                    .padding(.horizontal, 10)
+                    .frame(height: 22)
+                    .background(Capsule().fill(.blue))
+                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            if let error {
+                Text(error)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.red)
+            }
+        }
+        .onAppear { DispatchQueue.main.async { titleFocused = true } }
+        .onChange(of: titleFocused) { _, focused in model.isEditingText = focused }
+        .onDisappear { model.isEditingText = false }
+    }
+
+    private func save() {
+        let trimmed = title.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return }
+        if let message = model.calendar.addEvent(title: trimmed, start: start, minutes: minutes) {
+            error = message
+        } else {
+            model.haptic()
+            onDone()
+        }
+    }
+
+    private static func nextHalfHour() -> Date {
+        let calendar = Calendar.current
+        let now = Date()
+        let minute = calendar.component(.minute, from: now)
+        let add = minute < 30 ? 30 - minute : 60 - minute
+        let rounded = calendar.date(byAdding: .minute, value: add, to: now) ?? now
+        return calendar.date(bySetting: .second, value: 0, of: rounded) ?? rounded
     }
 }
 

@@ -10,10 +10,14 @@ final class ClaudeLimitsStore {
         var usedPercent: Double
         var resetsAt: Date?
 
-        /// 리셋 시각이 지났으면 새 창이 시작된 것이므로 0%로 본다.
-        func current(at now: Date) -> Window {
-            if let resetsAt, now >= resetsAt { return Window(usedPercent: 0, resetsAt: nil) }
+        /// 리셋 시각이 지났으면 지금 사용량은 알 수 없다(새 창에서 이미 썼을 수 있음). 그럴 때는 nil.
+        func current(at now: Date) -> Window? {
+            if let resetsAt, now >= resetsAt { return nil }
             return self
+        }
+
+        func isExpired(at now: Date) -> Bool {
+            resetsAt.map { now >= $0 } ?? false
         }
 
         var remainingPercent: Double { max(0, 100 - usedPercent) }
@@ -28,6 +32,12 @@ final class ClaudeLimitsStore {
     private(set) var fiveHour: Window?
     private(set) var sevenDay: Window?
     private(set) var updatedAt: Date?
+
+    /// 마지막 갱신이 1시간 넘게 지났는지(데스크톱 앱만 쓰면 갱신되지 않는다).
+    func isStale(at now: Date) -> Bool {
+        guard let updatedAt else { return true }
+        return now.timeIntervalSince(updatedAt) > 3600
+    }
 
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastModified: Date?

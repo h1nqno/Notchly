@@ -3,70 +3,57 @@ import SwiftUI
 struct FocusTabView: View {
     var body: some View {
         HStack(spacing: 10) {
-            TimerCardView()
-                .frame(width: 360)
+            TimerSetupCard()
+                .frame(width: 330)
+            RunningTimersCard()
+                .frame(width: 210)
             TodoCardView()
         }
     }
 }
 
-private struct TimerCardView: View {
+/// 새 타이머 시간을 맞추고 시작한다.
+private struct TimerSetupCard: View {
     @Environment(AppModel.self) private var model
     @State private var editing = false
-    @State private var draft = ""
+    @State private var draftText = ""
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
-        let timer = model.timer
-        HStack(spacing: 14) {
+        let timers = model.timers
+        HStack(spacing: 12) {
             ZStack {
-                Circle().stroke(.white.opacity(0.12), lineWidth: 6)
-                Circle()
-                    .trim(from: 0, to: timer.progress)
-                    .stroke(.orange, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.25), value: timer.progress)
+                Circle().stroke(.orange.opacity(0.35), lineWidth: 5)
                 timeLabel
             }
-            .frame(width: 100, height: 100)
+            .frame(width: 92, height: 92)
 
             VStack(alignment: .leading, spacing: 8) {
                 MinuteRuler(minutes: Binding(
-                    get: { timer.total / 60 },
-                    set: { timer.set(seconds: ($0 * 60).rounded()) }
+                    get: { timers.draft / 60 },
+                    set: { timers.setDraft(seconds: ($0 * 60).rounded()) }
                 ))
                 .frame(height: 34)
-                .disabled(timer.isRunning)
-                .opacity(timer.isRunning ? 0.4 : 1)
 
                 HStack(spacing: 4) {
-                    adjustButton("−1분") { timer.adjust(by: -60) }
-                    adjustButton("+1분") { timer.adjust(by: 60) }
-                    adjustButton("−10초") { timer.adjust(by: -10) }
-                    adjustButton("+10초") { timer.adjust(by: 10) }
+                    adjustButton("−1분") { timers.adjustDraft(by: -60) }
+                    adjustButton("+1분") { timers.adjustDraft(by: 60) }
+                    adjustButton("−10초") { timers.adjustDraft(by: -10) }
+                    adjustButton("+10초") { timers.adjustDraft(by: 10) }
                 }
-                .disabled(timer.isRunning)
 
-                HStack(spacing: 8) {
-                    Button { timer.toggle() } label: {
-                        Image(systemName: timer.isRunning ? "pause.fill" : "play.fill")
-                            .font(.system(size: 14, weight: .bold))
-                            .frame(width: 48, height: 28)
-                            .background(Capsule().fill(.orange))
-                            .foregroundStyle(.black)
-                    }
-                    .buttonStyle(.plain)
-                    Button { timer.reset() } label: {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.system(size: 12, weight: .semibold))
-                            .frame(width: 28, height: 28)
-                            .background(Circle().fill(.white.opacity(0.1)))
-                    }
-                    .buttonStyle(.plain)
-                    Text("시간을 눌러 직접 입력")
-                        .font(.system(size: 9))
-                        .foregroundStyle(.white.opacity(0.35))
+                Button {
+                    withAnimation(.snappy) { timers.startDraft() }
+                    model.haptic()
+                } label: {
+                    Label("시작", systemImage: "play.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 26)
+                        .background(Capsule().fill(.orange))
+                        .foregroundStyle(.black)
                 }
+                .buttonStyle(.plain)
             }
         }
         .card()
@@ -78,26 +65,25 @@ private struct TimerCardView: View {
 
     @ViewBuilder
     private var timeLabel: some View {
-        let timer = model.timer
+        let timers = model.timers
         if editing {
-            TextField("25:00", text: $draft)
+            TextField("25:00", text: $draftText)
                 .textFieldStyle(.plain)
                 .multilineTextAlignment(.center)
                 .font(.system(size: 18, weight: .semibold).monospacedDigit())
                 .frame(width: 72)
                 .focused($fieldFocused)
                 .onSubmit {
-                    if let seconds = FocusTimer.parse(draft) { timer.set(seconds: seconds) }
+                    if let seconds = TimersStore.parse(draftText) { timers.setDraft(seconds: seconds) }
                     editing = false
                 }
                 .onExitCommand { editing = false }
         } else {
-            Text(timer.remainingText)
+            Text(TimersStore.format(timers.draft))
                 .font(.system(size: 18, weight: .semibold).monospacedDigit())
                 .contentTransition(.numericText())
                 .onTapGesture {
-                    guard !timer.isRunning else { return }
-                    draft = timer.remainingText
+                    draftText = TimersStore.format(timers.draft)
                     editing = true
                     DispatchQueue.main.async { fieldFocused = true }
                 }
@@ -112,6 +98,75 @@ private struct TimerCardView: View {
             .padding(.horizontal, 7)
             .frame(height: 20)
             .background(Capsule().fill(.white.opacity(0.1)))
+    }
+}
+
+/// 진행 중이거나 멈춘 타이머 목록.
+private struct RunningTimersCard: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let timers = model.timers
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("타이머")
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                if !timers.timers.isEmpty {
+                    Text("\(timers.timers.count)개")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+            }
+            if timers.timers.isEmpty {
+                Text("왼쪽에서 시간을 맞추고\n시작을 누르세요")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: 6) {
+                        ForEach(timers.timers) { timer in
+                            row(timer, now: timers.now)
+                                .transition(.opacity.combined(with: .move(edge: .top)))
+                        }
+                    }
+                }
+            }
+        }
+        .card()
+    }
+
+    private func row(_ timer: TimersStore.RunningTimer, now: Date) -> some View {
+        let timers = model.timers
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text(TimersStore.format(timer.remaining(at: now)))
+                    .font(.system(size: 14, weight: .semibold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(timer.isRunning ? .orange : .white.opacity(0.6))
+                    .contentTransition(.numericText())
+                Spacer()
+                Button { timers.toggle(timer.id) } label: {
+                    Image(systemName: timer.isRunning ? "pause.fill" : "play.fill")
+                        .font(.system(size: 10, weight: .bold))
+                        .frame(width: 20, height: 20)
+                        .background(Circle().fill(.white.opacity(0.12)))
+                }
+                .buttonStyle(.plain)
+                Button { withAnimation(.snappy) { timers.remove(timer.id) } } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .bold))
+                        .frame(width: 20, height: 20)
+                        .background(Circle().fill(.white.opacity(0.12)))
+                }
+                .buttonStyle(.plain)
+            }
+            LevelBar(value: timer.progress(at: now))
+                .frame(height: 3)
+            Text(timer.label)
+                .font(.system(size: 9))
+                .foregroundStyle(.white.opacity(0.4))
+        }
     }
 }
 

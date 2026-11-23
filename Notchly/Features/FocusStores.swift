@@ -1,40 +1,134 @@
 import AppKit
 
-/// 포모도로·사용자 지정 타이머.
+/// 여러 개를 동시에 돌릴 수 있는 타이머.
+/// 왼쪽에서 시간을 맞춘 뒤 시작하면 목록에 하나씩 추가된다.
 @MainActor
 @Observable
-final class FocusTimer {
-    private(set) var total: TimeInterval = 25 * 60
-    private(set) var remaining: TimeInterval = 25 * 60
-    private(set) var isRunning = false
+final class TimersStore {
+    struct RunningTimer: Identifiable, Equatable {
+        let id = UUID()
+        var label: String
+        var total: TimeInterval
+        /// 진행 중이면 끝나는 시각, 멈춰 있으면 nil.
+        var endDate: Date?
+        /// 멈췄을 때 남은 시간.
+        var pausedRemaining: TimeInterval
 
-    @ObservationIgnored var onFinish: (() -> Void)?
-    @ObservationIgnored private var endDate: Date?
-    @ObservationIgnored private var ticker: Timer?
+        var isRunning: Bool { endDate != nil }
 
-    var progress: Double { total > 0 ? 1 - remaining / total : 0 }
+        func remaining(at now: Date) -> TimeInterval {
+            endDate.map { max(0, $0.timeIntervalSince(now)) } ?? pausedRemaining
+        }
 
-    var remainingText: String {
-        let s = Int(remaining.rounded(.up))
-        return s >= 3600
-            ? String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
-            : String(format: "%d:%02d", s / 60, s % 60)
+        func progress(at now: Date) -> Double {
+            total > 0 ? 1 - remaining(at: now) / total : 0
+        }
     }
 
     static let maxSeconds: TimeInterval = 10 * 3600
+    static let sounds = ["Glass", "Hero", "Ping", "Submarine", "Funk", "Blow", "Bottle", "Frog", "Morse", "Pop", "Purr", "Sosumi", "Tink", "Basso"]
 
-    func set(minutes: Int) { set(seconds: TimeInterval(minutes * 60)) }
+    /// 새로 시작할 타이머 시간.
+    private(set) var draft: TimeInterval = 25 * 60
+    private(set) var timers: [RunningTimer] = []
+    /// 화면 갱신용 현재 시각(진행 중일 때 0.25초마다 바뀜).
+    private(set) var now = Date()
 
-    /// 1초 ~ 10시간 사이로 시간을 정한다(멈춘 상태에서만).
-    func set(seconds: TimeInterval) {
-        guard !isRunning else { return }
-        stopTicker()
-        total = min(max(seconds.rounded(), 1), Self.maxSeconds)
-        remaining = total
+    @ObservationIgnored var onFinish: ((String) -> Void)?
+    @ObservationIgnored private var ticker: Timer?
+    @ObservationIgnored private weak var settings: AppSettings?
+    @ObservationIgnored private var counter = 0
+
+    func start(settings: AppSettings) {
+        self.settings = settings
     }
 
-    func adjust(by seconds: TimeInterval) {
-        set(seconds: total + seconds)
+    var isRunning: Bool { timers.contains(where: \.isRunning) }
+
+    /// 가장 먼저 끝나는 진행 중 타이머.
+    var soonest: RunningTimer? {
+        timers.filter(\.isRunning).min { $0.remaining(at: now) < $1.remaining(at: now) }
+    }
+
+    // MARK: 새 타이머 시간
+
+    func setDraft(seconds: TimeInterval) {
+        draft = min(max(seconds.rounded(), 1), Self.maxSeconds)
+    }
+
+    func adjustDraft(by seconds: TimeInterval) {
+        setDraft(seconds: draft + seconds)
+    }
+
+    // MARK: 타이머 목록
+
+    func startDraft() {
+        counter += 1
+        let label = Self.format(draft) + " 타이머"
+        timers.append(RunningTimer(label: label, total: draft, endDate: Date().addingTimeInterval(draft), pausedRemaining: draft))
+        now = Date()
+        ensureTicker()
+    }
+
+    func toggle(_ id: RunningTimer.ID) {
+        guard let index = timers.firstIndex(where: { $0.id == id }) else { return }
+        let current = Date()
+        if timers[index].isRunning {
+            timers[index].pausedRemaining = timers[index].remaining(at: current)
+            timers[index].endDate = nil
+        } else {
+            timers[index].endDate = current.addingTimeInterval(timers[index].pausedRemaining)
+        }
+        now = current
+        ensureTicker()
+    }
+
+    func remove(_ id: RunningTimer.ID) {
+        timers.removeAll { $0.id == id }
+        ensureTicker()
+    }
+
+    private func ensureTicker() {
+        if isRunning, ticker == nil {
+            ticker = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.tick() }
+            }
+        } else if !isRunning {
+            ticker?.invalidate()
+            ticker = nil
+        }
+    }
+
+    private func tick() {
+        now = Date()
+        let finished = timers.filter { $0.isRunning && $0.remaining(at: now) <= 0 }
+        guard !finished.isEmpty else { return }
+        timers.removeAll { timer in finished.contains { $0.id == timer.id } }
+        ensureTicker()
+        playAlarm()
+        for timer in finished { onFinish?(timer.label) }
+    }
+
+    /// 설정에서 고른 소리를 정한 횟수만큼 울린다.
+    func playAlarm(sound: String? = nil, repeats: Int? = nil) {
+        let name = sound ?? settings?.alarmSound ?? "Glass"
+        let count = max(1, repeats ?? settings?.alarmRepeat ?? 3)
+        guard let first = NSSound(named: name) else { return }
+        let gap = max(first.duration, 0.4) + 0.15
+        for index in 0..<count {
+            DispatchQueue.main.asyncAfter(deadline: .now() + gap * Double(index)) {
+                (NSSound(named: name)?.copy() as? NSSound)?.play()
+            }
+        }
+    }
+
+    // MARK: 형식
+
+    static func format(_ seconds: TimeInterval) -> String {
+        let s = Int(seconds.rounded(.up))
+        return s >= 3600
+            ? String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+            : String(format: "%d:%02d", s / 60, s % 60)
     }
 
     /// "7:30", "45"(분), "1:15:00" 같은 입력을 초로 바꾼다.
@@ -50,49 +144,6 @@ final class FocusTimer {
         default: return nil
         }
         return seconds > 0 ? TimeInterval(seconds) : nil
-    }
-
-    func toggle() {
-        isRunning ? pause() : resume()
-    }
-
-    func resume() {
-        guard remaining > 0 else { return }
-        endDate = Date().addingTimeInterval(remaining)
-        isRunning = true
-        ticker = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
-        }
-    }
-
-    func pause() {
-        tick()
-        stopTicker()
-        isRunning = false
-    }
-
-    func reset() {
-        stopTicker()
-        isRunning = false
-        remaining = total
-    }
-
-    private func tick() {
-        guard let endDate else { return }
-        remaining = max(0, endDate.timeIntervalSinceNow)
-        if remaining <= 0 {
-            stopTicker()
-            isRunning = false
-            remaining = total
-            NSSound(named: "Glass")?.play()
-            onFinish?()
-        }
-    }
-
-    private func stopTicker() {
-        ticker?.invalidate()
-        ticker = nil
-        endDate = nil
     }
 }
 
