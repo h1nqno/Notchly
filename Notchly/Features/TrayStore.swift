@@ -13,6 +13,10 @@ final class TrayStore {
     }
 
     private(set) var items: [Item] = []
+    /// 변환 중인 파일.
+    private(set) var converting: Set<URL> = []
+    /// 마지막 변환 오류(잠시 표시).
+    private(set) var conversionError: String?
     private let defaultsKey = "tray.paths"
 
     init() {
@@ -47,6 +51,25 @@ final class TrayStore {
     func removeAll() {
         items.removeAll()
         save()
+    }
+
+    func convert(_ item: Item, to target: FileConverter.Target) {
+        guard !converting.contains(item.url) else { return }
+        converting.insert(item.url)
+        conversionError = nil
+        let url = item.url
+        Task {
+            do {
+                let output = try await FileConverter.convert(url, to: target)
+                converting.remove(url)
+                add(output)
+            } catch {
+                converting.remove(url)
+                conversionError = "\(url.lastPathComponent): \(error.localizedDescription)"
+                try? await Task.sleep(for: .seconds(4))
+                conversionError = nil
+            }
+        }
     }
 
     func open(_ item: Item) { NSWorkspace.shared.open(item.url) }

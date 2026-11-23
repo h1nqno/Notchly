@@ -5,8 +5,17 @@ import Foundation
 @MainActor
 final class ClaudeEventsWatcher {
     struct Event {
+        enum Kind: String {
+            case prompt   // 요청 시작
+            case notify   // 알림(권한 대기 등)
+            case stop     // 응답 완료
+            case end      // 세션 종료
+        }
+        let kind: Kind
+        let session: String
         let project: String
         let summary: String
+        let notice: String
     }
 
     var onEvent: ((Event) -> Void)?
@@ -43,6 +52,7 @@ final class ClaudeEventsWatcher {
     private func drain(notify: Bool) {
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: Self.folder.path) else { return }
+        // 파일 이름이 claude-<시각>-<pid>.json 이라 이름순이 곧 시간순이다.
         let files = names.filter { $0.hasPrefix("claude-") && $0.hasSuffix(".json") }.sorted()
         for name in files {
             let url = Self.folder.appendingPathComponent(name)
@@ -54,7 +64,14 @@ final class ClaudeEventsWatcher {
             if let time = object["time"] as? Double, Date().timeIntervalSince1970 - time > 120 { continue }
             let cwd = object["cwd"] as? String ?? ""
             let project = cwd.isEmpty ? "Claude Code" : URL(fileURLWithPath: cwd).lastPathComponent
-            onEvent?(Event(project: project, summary: object["summary"] as? String ?? ""))
+            let session = (object["session"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? project
+            onEvent?(Event(
+                kind: Event.Kind(rawValue: object["event"] as? String ?? "stop") ?? .stop,
+                session: session,
+                project: project,
+                summary: object["summary"] as? String ?? "",
+                notice: object["notice"] as? String ?? ""
+            ))
         }
     }
 }

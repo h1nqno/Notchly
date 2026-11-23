@@ -9,6 +9,13 @@ enum NotchAnimation {
     /// 닫힐 때 안의 내용은 노치가 줄어들기 전에 빠르게 사라지게 한다.
     /// (스프링과 같은 속도로 흐려지면 작아진 노치 안에 그래프가 잔상처럼 남는다.)
     static let contentRemoval = AnyTransition.opacity.animation(.easeOut(duration: 0.09))
+
+    /// 닫힌 노치 양옆 내용(알림·라이브 액티비티)은 노치가 넓어진 뒤에 나타나고,
+    /// 사라질 때는 노치가 줄어들기 전에 먼저 사라진다.
+    static let wingsTransition = AnyTransition.asymmetric(
+        insertion: .opacity.combined(with: .scale(scale: 0.85)).animation(.easeOut(duration: 0.18).delay(0.14)),
+        removal: .opacity.animation(.easeOut(duration: 0.08))
+    )
 }
 
 struct NotchRootView: View {
@@ -23,8 +30,11 @@ struct NotchRootView: View {
                 NotchBackground(glass: model.usesGlass, shape: NotchShape(topRadius: top, bottomRadius: model.bottomRadius))
                     .shadow(color: .black.opacity(model.state == .open && model.settings.shadowEnabled ? 0.45 : 0), radius: 14, y: 6)
 
+                // 내용도 검은 노치와 같은 크기의 틀 안에서 같은 모양으로 잘라서,
+                // 노치가 넓어지거나 줄어드는 동안 밖으로 삐져나와 보이지 않게 한다.
                 content
                     .padding(.horizontal, top)
+                    .frame(width: body.width + top * 2, height: body.height, alignment: .top)
                     .clipShape(NotchShape(topRadius: top, bottomRadius: model.bottomRadius))
             }
             .frame(width: body.width + top * 2, height: body.height)
@@ -88,11 +98,11 @@ struct NotchRootView: View {
                     ))
             } else {
                 HUDWingsView(event: hud)
-                    .transition(.opacity)
+                    .transition(NotchAnimation.wingsTransition)
             }
         } else if let activity = model.liveActivity {
             LiveActivityWingsView(activity: activity)
-                .transition(.opacity)
+                .transition(NotchAnimation.wingsTransition)
         }
     }
 }

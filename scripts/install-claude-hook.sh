@@ -1,7 +1,8 @@
 #!/bin/zsh
-# Claude Code 작업 완료(Stop) 훅을 Notchly 스크립트로 연결한다.
+# Claude Code 훅을 Notchly 스크립트로 연결한다.
 # - 스크립트를 ~/.claude/notchly-hook.sh 로 복사
-# - ~/.claude/settings.json 을 백업한 뒤 hooks.Stop 에 항목 하나만 추가(이미 있으면 그대로)
+# - ~/.claude/settings.json 을 백업한 뒤 UserPromptSubmit·Notification·Stop·SessionEnd 에
+#   항목 하나씩만 추가(이미 있으면 그대로, 다른 훅은 건드리지 않음)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -14,10 +15,12 @@ install -m 755 claude-hook.sh "$TARGET"
 cp "$SETTINGS" "$SETTINGS.notchly-hook-backup"
 tmp=$(mktemp)
 jq --arg cmd "$TARGET" '
+  def add(name):
+    .hooks[name] //= []
+    | if any(.hooks[name][]?.hooks[]?; .command == $cmd) then .
+      else .hooks[name] += [{hooks: [{type: "command", command: $cmd}]}] end;
   .hooks //= {}
-  | .hooks.Stop //= []
-  | if any(.hooks.Stop[]?.hooks[]?; .command == $cmd) then .
-    else .hooks.Stop += [{hooks: [{type: "command", command: $cmd}]}] end
+  | add("UserPromptSubmit") | add("Notification") | add("Stop") | add("SessionEnd")
 ' "$SETTINGS" > "$tmp"
 mv "$tmp" "$SETTINGS"
 echo "연결 완료: $TARGET (백업: $SETTINGS.notchly-hook-backup)"

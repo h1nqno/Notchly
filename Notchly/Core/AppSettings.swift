@@ -81,6 +81,7 @@ final class AppSettings {
 
     // 라이브 액티비티·알림
     var activityMedia: Bool { didSet { save(activityMedia, "activity.media") } }
+    var realVisualizer: Bool { didSet { save(realVisualizer, "activity.realVisualizer") } }
     var activityTimer: Bool { didSet { save(activityTimer, "activity.timer") } }
     var hudVolume: Bool { didSet { save(hudVolume, "hud.volume") } }
     var hudBrightness: Bool { didSet { save(hudBrightness, "hud.brightness") } }
@@ -111,6 +112,7 @@ final class AppSettings {
     // Claude Code 작업 완료 알림
     var claudeDoneAlert: Bool { didSet { save(claudeDoneAlert, "claude.doneAlert") } }
     var claudeDoneSound: Bool { didSet { save(claudeDoneSound, "claude.doneSound") } }
+    var claudeStatus: Bool { didSet { save(claudeStatus, "claude.status") } }
 
     // 미디어 탭
     var hiddenMediaCards: Set<String> { didSet { save(Array(hiddenMediaCards), "media.hiddenCards") } }
@@ -135,6 +137,7 @@ final class AppSettings {
         hiddenTabs = Set(d.stringArray(forKey: "tabs.hidden") ?? [])
         activityMedia = bool("activity.media")
         activityTimer = bool("activity.timer")
+        realVisualizer = bool("activity.realVisualizer")
         hudVolume = bool("hud.volume")
         hudBrightness = bool("hud.brightness")
         hudPower = bool("hud.power")
@@ -152,6 +155,7 @@ final class AppSettings {
         pinnedShortcuts = d.stringArray(forKey: "shortcuts.pinned") ?? []
         claudeDoneAlert = bool("claude.doneAlert")
         claudeDoneSound = bool("claude.doneSound", false)
+        claudeStatus = bool("claude.status")
         hiddenMediaCards = Set(d.stringArray(forKey: "media.hiddenCards") ?? [])
         weatherCity = d.string(forKey: "weather.city") ?? "서울"
         weatherLatitude = d.object(forKey: "weather.lat") as? Double ?? 37.57

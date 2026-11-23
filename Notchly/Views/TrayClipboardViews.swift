@@ -9,9 +9,17 @@ struct TrayTabView: View {
             HStack {
                 Text("파일 트레이")
                     .font(.system(size: 12, weight: .semibold))
-                Text("파일을 노치로 끌어다 놓으세요")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.45))
+                if let error = tray.conversionError {
+                    Text(error)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.red)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                } else {
+                    Text("파일을 노치로 끌어다 놓으세요 · 우클릭으로 변환")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
                 Spacer()
                 if !tray.items.isEmpty {
                     Button("모두 지우기") { withAnimation { tray.removeAll() } }
@@ -64,6 +72,12 @@ private struct TrayItemView: View {
             Image(nsImage: item.icon)
                 .resizable()
                 .frame(width: 52, height: 52)
+                .opacity(model.tray.converting.contains(item.url) ? 0.35 : 1)
+                .overlay {
+                    if model.tray.converting.contains(item.url) {
+                        ProgressView().controlSize(.small)
+                    }
+                }
             Text(item.name)
                 .font(.system(size: 10))
                 .lineLimit(2)
@@ -77,6 +91,15 @@ private struct TrayItemView: View {
         .contextMenu {
             Button("열기") { model.tray.open(item) }
             Button("Finder에서 보기") { model.tray.reveal(item) }
+            let targets = FileConverter.targets(for: item.url)
+            if !targets.isEmpty {
+                Menu("변환") {
+                    ForEach(targets) { target in
+                        Button(target.title) { model.tray.convert(item, to: target) }
+                    }
+                }
+                .disabled(model.tray.converting.contains(item.url))
+            }
             Divider()
             Button("트레이에서 제거") { withAnimation { model.tray.remove(item) } }
         }

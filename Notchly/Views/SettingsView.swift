@@ -436,10 +436,15 @@ private struct ActivitiesPane: View {
         Form {
             Section {
                 Toggle(isOn: $settings.activityMedia) { Label("음악 재생 중", systemImage: "music.note") }
+                Toggle(isOn: $settings.realVisualizer) { Label("이퀄라이저가 실제 소리에 반응", systemImage: "waveform") }
+                    .padding(.leading, 20)
+                    .disabled(!settings.activityMedia)
                 Toggle(isOn: $settings.activityTimer) { Label("타이머 진행 중", systemImage: "timer") }
                 Toggle(isOn: $settings.downloadsActivity) { Label("다운로드 진행 중", systemImage: "arrow.down.circle") }
             } header: {
                 Text("닫힌 노치 양옆에 계속 표시")
+            } footer: {
+                Text("실제 소리 반응은 처음 쓸 때 macOS가 \u{201C}시스템 오디오 녹음\u{201D} 권한을 묻습니다. 허용하지 않으면 장식용 애니메이션으로 움직입니다.")
             }
             Section {
                 Toggle(isOn: $settings.hudVolume) { Label("볼륨", systemImage: "speaker.wave.2.fill") }
@@ -538,6 +543,7 @@ private struct ClaudePane: View {
             }
 
             Section {
+                Toggle("작업 중·확인 필요 상태를 노치 옆에 표시", isOn: $settings.claudeStatus)
                 Toggle("작업이 끝나면 노치에 알림", isOn: $settings.claudeDoneAlert)
                 Toggle("알림 소리", isOn: $settings.claudeDoneSound)
                     .disabled(!settings.claudeDoneAlert)
@@ -548,12 +554,12 @@ private struct ClaudePane: View {
                         Label("연결 필요", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange)
                     }
                 }
-                Text("Claude Code가 응답을 마칠 때 실행되는 훅(Stop)으로 알림을 받습니다. 아래 명령을 터미널에서 한 번 실행한 뒤 Claude Code 세션을 새로 시작하세요.")
+                Text("Claude Code 훅(요청 시작·권한 대기·응답 완료·세션 종료)으로 상태를 받습니다. 아래 명령을 터미널에서 한 번 실행한 뒤 Claude Code 세션을 새로 시작하세요. 예전에 연결했다면 한 번 더 실행해야 상태 표시가 동작합니다.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 commandRow(script("install-claude-hook.sh"))
             } header: {
-                Text("작업 완료 알림")
+                Text("작업 상태·완료 알림")
             }
         }
         .onAppear { claude.reload() }

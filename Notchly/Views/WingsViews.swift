@@ -106,7 +106,7 @@ struct LiveActivityWingsView: View {
             WingsLayout {
                 ArtworkView(image: model.media.artwork, size: model.notchSize.height - 10, radius: 5)
             } trailing: {
-                EqualizerView(isAnimating: model.media.isPlaying)
+                EqualizerView(isAnimating: model.media.isPlaying, levels: model.spectrum.levels)
                     .frame(width: 18, height: 12)
             }
         case .timer:
@@ -121,6 +121,8 @@ struct LiveActivityWingsView: View {
                     .lineLimit(1)
                     .fixedSize()
             }
+        case .claude:
+            ClaudeStatusWings()
         case .download:
             WingsLayout {
                 Image(systemName: "arrow.down.circle.fill")
@@ -142,10 +144,11 @@ struct LiveActivityWingsView: View {
                         .help("\(download.name) \(Int(fraction * 100))%")
                     } else {
                         Text(DownloadsMonitor.formatBytes(download.bytes))
-                            .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                            .font(.system(size: 10, weight: .semibold).monospacedDigit())
                             .foregroundStyle(.blue)
                             .lineLimit(1)
-                            .fixedSize()
+                            .minimumScaleFactor(0.7)
+                            .help(download.name)
                     }
                 }
             }
@@ -153,12 +156,31 @@ struct LiveActivityWingsView: View {
     }
 }
 
-/// 재생 중임을 보여 주는 간단한 막대 애니메이션(실제 오디오 분석은 아님).
+/// 재생 중임을 보여 주는 막대. 실제 소리 값(levels)이 있으면 그걸 쓰고,
+/// 없으면(권한 없음·꺼 둠) 장식용 애니메이션으로 움직인다.
 struct EqualizerView: View {
     var isAnimating: Bool
+    var levels: [Float] = []
     var color: Color = .white
 
     var body: some View {
+        if !levels.isEmpty {
+            HStack(alignment: .center, spacing: 2) {
+                ForEach(levels.indices, id: \.self) { i in
+                    Capsule()
+                        .fill(color)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 3 + 9 * CGFloat(levels[i]))
+                }
+            }
+            .frame(maxHeight: .infinity)
+            .animation(.linear(duration: 1.0 / 30), value: levels)
+        } else {
+            fallback
+        }
+    }
+
+    private var fallback: some View {
         TimelineView(.animation(minimumInterval: 1 / 12, paused: !isAnimating)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             HStack(alignment: .center, spacing: 2) {
@@ -315,5 +337,54 @@ struct ClaudeDoneHUDView: View {
             .frame(maxHeight: .infinity)
         }
         .foregroundStyle(.white)
+    }
+}
+
+/// Claude Code 작업 상태: 작업 중이면 경과 시간, 확인이 필요하면 빨간 표시.
+struct ClaudeStatusWings: View {
+    @Environment(AppModel.self) private var model
+    private let accent = Color(red: 0.85, green: 0.47, blue: 0.34)
+
+    var body: some View {
+        let sessions = model.claudeSessions
+        let waiting = sessions.waiting
+        WingsLayout {
+            HStack(spacing: 4) {
+                Image(systemName: waiting.isEmpty ? "sparkle" : "exclamationmark.bubble.fill")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(waiting.isEmpty ? accent : .red)
+                    .symbolEffect(.pulse, isActive: waiting.isEmpty)
+                    .contentTransition(.symbolEffect(.replace))
+                let count = sessions.sessions.count
+                if count > 1 {
+                    Text("\(count)")
+                        .font(.system(size: 10, weight: .bold).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+            }
+        } trailing: {
+            if let first = waiting.first {
+                Text("확인 필요")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.red)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .help("\(first.project): \(messageText(first))")
+            } else if let first = sessions.working.first {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(ClaudeSessionsStore.elapsed(since: first.since, now: context.date))
+                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(accent)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                .help("\(first.project) 작업 중")
+            }
+        }
+    }
+
+    private func messageText(_ session: ClaudeSessionsStore.Session) -> String {
+        if case let .waiting(message) = session.state, !message.isEmpty { return message }
+        return "권한 확인을 기다리고 있어요"
     }
 }

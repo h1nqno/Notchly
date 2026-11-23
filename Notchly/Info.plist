@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Notchly는 Apple Music과 Spotify의 재생 정보를 표시하고 재생을 제어합니다.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Notchly는 재생 중인 소리에 맞춰 노치 옆 이퀄라이저를 움직입니다. 소리는 실시간으로 분석만 하고 저장하거나 보내지 않습니다.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Notchly는 AirPods 등 블루투스 기기가 연결되거나 해제될 때 노치에 표시합니다.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>

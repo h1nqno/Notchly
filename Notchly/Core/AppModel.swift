@@ -55,6 +55,8 @@ enum LiveActivity: Equatable {
     case media
     case timer
     case download
+    /// Claude Code가 작업 중이거나 확인을 기다림.
+    case claude
 }
 
 @MainActor
@@ -88,6 +90,9 @@ final class AppModel {
     let downloads = DownloadsMonitor()
     let shortcuts = ShortcutsStore()
     @ObservationIgnored private let claudeEvents = ClaudeEventsWatcher()
+    let claudeSessions = ClaudeSessionsStore()
+    let spectrum = AudioSpectrum()
+    @ObservationIgnored private var spectrumTimer: Timer?
 
     @ObservationIgnored private let volume = VolumeMonitor()
     @ObservationIgnored private let brightness = BrightnessMonitor()
@@ -113,11 +118,18 @@ final class AppModel {
         downloads.start(settings: settings)
 
         claudeEvents.onEvent = { [weak self] event in
-            guard let self, self.settings.claudeDoneAlert else { return }
+            guard let self else { return }
+            self.claudeSessions.handle(event)
+            guard event.kind == .stop, self.settings.claudeDoneAlert else { return }
             if self.settings.claudeDoneSound { NSSound(named: "Hero")?.play() }
             self.showHUD(.claudeDone(project: event.project, summary: event.summary))
         }
         claudeEvents.start()
+
+        // 음악이 재생 중이고 노치 옆 이퀄라이저가 보일 때만 소리를 분석한다.
+        spectrumTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateSpectrum() }
+        }
 
         volume.onChange = { [weak self] level, muted in
             Task { @MainActor in
@@ -163,6 +175,11 @@ final class AppModel {
             self.hud = HUDEvent(kind: .device(device))
         }
         bluetooth.start()
+    }
+
+    private func updateSpectrum() {
+        let wanted = settings.realVisualizer && state == .closed && hud == nil && liveActivity == .media
+        if wanted { spectrum.start() } else { spectrum.stop() }
     }
 
     // MARK: - 상태 전환
@@ -240,7 +257,10 @@ final class AppModel {
     }
 
     var liveActivity: LiveActivity? {
+        // 확인을 기다리는 Claude Code가 가장 급하다.
+        if settings.claudeStatus && !claudeSessions.waiting.isEmpty { return .claude }
         if settings.activityTimer && timers.isRunning { return .timer }
+        if settings.claudeStatus && !claudeSessions.working.isEmpty { return .claude }
         if settings.downloadsActivity && downloads.primary != nil { return .download }
         if settings.activityMedia && media.isPlaying { return .media }
         return nil
@@ -249,6 +269,9 @@ final class AppModel {
     /// 닫힌 노치 양옆 날개 폭.
     var wingWidth: CGFloat {
         if hud != nil { return 86 }
+        if liveActivity == .claude { return 66 }
+        // 받은 용량(예: 125.4MB)이 노치에 가리지 않도록 넓힌다.
+        if liveActivity == .download { return 72 }
         if liveActivity != nil { return notchSize.height + 10 }
         return 0
     }

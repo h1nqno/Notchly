@@ -99,7 +99,18 @@ final class DownloadsMonitor {
         return Double(text.trimmingCharacters(in: .whitespacesAndNewlines.union(.controlCharacters)))
     }
 
+    /// 노치 옆 좁은 자리에 맞춘 짧은 용량 표기(예: 820KB, 12.5MB, 125MB, 1.25GB).
     static func formatBytes(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        let value = Double(bytes)
+        switch value {
+        case ..<1_000_000:
+            return "\(max(Int(value / 1_000), 0))KB"
+        case ..<100_000_000:
+            return String(format: "%.1fMB", value / 1_000_000)
+        case ..<1_000_000_000:
+            return String(format: "%.0fMB", value / 1_000_000)
+        default:
+            return String(format: "%.2fGB", value / 1_000_000_000)
+        }
     }
 }
