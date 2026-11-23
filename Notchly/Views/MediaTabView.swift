@@ -2,13 +2,28 @@ import SwiftUI
 
 /// 미디어 탭: 재생 중인 음악, 일정, 날씨.
 struct MediaTabView: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
+        let cards = model.settings.visibleMediaCards
         HStack(spacing: 10) {
-            MediaCardView()
-                .frame(width: 290)
-            CalendarCardView()
-            WeatherCardView()
-                .frame(width: 110)
+            if cards.isEmpty {
+                Text("설정 → 미디어에서 표시할 카드를 켜세요")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            ForEach(cards) { card in
+                Group {
+                    switch card {
+                    case .music: MediaCardView()
+                    case .calendar: CalendarCardView()
+                    case .weather: WeatherCardView()
+                    }
+                }
+                .frame(width: card.width)
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
         }
     }
 }
@@ -271,24 +286,25 @@ struct WeatherCardView: View {
         let weather = model.weather
         VStack(alignment: .leading, spacing: 4) {
             if let current = weather.current {
-                Text(weather.placeName ?? "현재 위치")
-                    .font(.system(size: 11, weight: .semibold))
+                Text(weather.cityName)
+                    .font(.system(size: 12, weight: .semibold))
                     .lineLimit(1)
                 Image(systemName: current.symbol)
                     .symbolRenderingMode(.multicolor)
-                    .font(.system(size: 26))
+                    .font(.system(size: 32))
                     .padding(.vertical, 2)
                 Text("\(Int(current.temperature.rounded()))°")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.system(size: 28, weight: .semibold))
                 Text("최고 \(Int(current.high.rounded()))° 최저 \(Int(current.low.rounded()))°")
-                    .font(.system(size: 9))
+                    .font(.system(size: 10))
                     .foregroundStyle(.white.opacity(0.55))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-            } else if weather.locationDenied {
-                Image(systemName: "location.slash")
+            } else if weather.failed {
+                Image(systemName: "wifi.exclamationmark")
                     .font(.system(size: 18))
-                Text("위치 권한이 필요해요")
+                    .foregroundStyle(.white.opacity(0.5))
+                Text("날씨를 불러오지 못했어요")
                     .font(.system(size: 10))
                     .foregroundStyle(.white.opacity(0.55))
             } else {

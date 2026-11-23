@@ -55,6 +55,7 @@ struct NotchRootView: View {
         .animation(NotchAnimation.open, value: model.state)
         .animation(NotchAnimation.resize, value: model.tab)
         .animation(NotchAnimation.resize, value: model.settings.hiddenTiles)
+        .animation(NotchAnimation.resize, value: model.settings.hiddenMediaCards)
         .animation(NotchAnimation.resize, value: model.settings.hiddenTabs)
         .animation(NotchAnimation.open, value: model.hud)
         .animation(NotchAnimation.open, value: model.liveActivity)

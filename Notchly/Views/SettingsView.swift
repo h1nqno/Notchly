@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, appearance, tabs, activities, home, timer, shortcuts, claude, clipboard, about
+    case general, appearance, tabs, activities, home, media, timer, shortcuts, claude, clipboard, about
     var id: String { rawValue }
 
     var title: String {
@@ -11,6 +11,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .tabs: "탭"
         case .activities: "라이브 액티비티·알림"
         case .home: "홈"
+        case .media: "미디어"
         case .timer: "타이머"
         case .shortcuts: "단축어"
         case .claude: "Claude"
@@ -26,6 +27,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .tabs: "rectangle.split.3x1.fill"
         case .activities: "bell.badge.fill"
         case .home: "gauge.with.dots.needle.67percent"
+        case .media: "play.circle.fill"
         case .timer: "timer"
         case .shortcuts: "square.stack.3d.up.fill"
         case .claude: "sparkle"
@@ -41,6 +43,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .tabs: .blue
         case .activities: .red
         case .home: .green
+        case .media: .teal
         case .timer: .orange
         case .shortcuts: .indigo
         case .claude: Color(red: 0.85, green: 0.47, blue: 0.34)
@@ -86,6 +89,7 @@ struct SettingsView: View {
                 case .tabs: TabsPane()
                 case .activities: ActivitiesPane()
                 case .home: HomePane()
+                case .media: MediaPane()
                 case .timer: TimerPane()
                 case .shortcuts: ShortcutsPane()
                 case .claude: ClaudePane()
@@ -229,6 +233,101 @@ private struct AppearancePane: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - 미디어
+
+private struct MediaPane: View {
+    @Environment(AppModel.self) private var model
+    @State private var query = ""
+    @State private var results: [WeatherStore.City] = []
+    @State private var searching = false
+    @State private var searched = false
+
+    var body: some View {
+        let settings = model.settings
+        Form {
+            Section {
+                ForEach(MediaCard.allCases) { card in
+                    Toggle(isOn: Binding(
+                        get: { settings.isMediaCardVisible(card) },
+                        set: { settings.setMediaCard(card, visible: $0) }
+                    )) {
+                        Label(card.title, systemImage: card.symbol)
+                    }
+                }
+            } header: {
+                Text("표시할 카드")
+            } footer: {
+                Text("켜 둔 카드 수에 맞춰 노치 폭이 바뀝니다.")
+            }
+
+            Section {
+                LabeledContent("현재 도시", value: settings.weatherCity)
+                HStack {
+                    // 그룹 양식에서는 제목이 왼쪽 라벨로 빠져 입력칸이 작아지므로 라벨 없이 넓게 쓴다.
+                    TextField("", text: $query, prompt: Text("도시 이름 (예: 부산, Tokyo)"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .frame(maxWidth: .infinity)
+                        .onSubmit(search)
+                    // 한글은 조합 중인 글자가 입력값에 늦게 들어가므로 버튼은 항상 켜 두고 누를 때 확인한다.
+                    Button("검색", action: search)
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(searching)
+                }
+                if searching {
+                    ProgressView().controlSize(.small)
+                } else if searched && results.isEmpty {
+                    Text("검색 결과가 없어요").foregroundStyle(.secondary)
+                }
+                ForEach(results) { city in
+                    Button { select(city) } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(city.name)
+                                if !city.region.isEmpty {
+                                    Text(city.region).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            Image(systemName: "plus.circle")
+                                .foregroundStyle(.blue)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            } header: {
+                Text("날씨 도시")
+            } footer: {
+                Text("도시 검색과 날씨는 Open-Meteo에서 받아 옵니다. 위치 권한은 쓰지 않습니다.")
+            }
+        }
+    }
+
+    private func search() {
+        let text = query.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty, !searching else { return }
+        searching = true
+        Task {
+            let found = await WeatherStore.search(text)
+            results = found
+            searching = false
+            searched = true
+        }
+    }
+
+    private func select(_ city: WeatherStore.City) {
+        let settings = model.settings
+        settings.weatherCity = city.name
+        settings.weatherLatitude = city.latitude
+        settings.weatherLongitude = city.longitude
+        model.weather.refresh()
+        results = []
+        query = ""
+        searched = false
     }
 }
 

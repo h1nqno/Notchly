@@ -102,7 +102,7 @@ final class AppModel {
         media.start()
         clipboard.start(settings: settings)
         calendar.start()
-        weather.start()
+        weather.start(settings: settings)
         claude.start()
         stats.start(settings: settings)
 
@@ -257,6 +257,13 @@ final class AppModel {
     var bodySize: CGSize {
         switch state {
         case .open:
+            if tab == .media {
+                // 켜 둔 카드 수에 맞춰 폭을 정한다.
+                let cards = settings.visibleMediaCards
+                let content = cards.reduce(0) { $0 + $1.width } + CGFloat(max(cards.count - 1, 0)) * 10
+                let full = NotchGeometry.openSize(for: .media)
+                return CGSize(width: max(content + 32, 420), height: full.height)
+            }
             if tab == .home {
                 // 켜 둔 타일 수에 맞춰 폭을 정한다.
                 let tiles = settings.visibleTiles

@@ -35,6 +35,36 @@ enum HomeTile: String, CaseIterable, Identifiable {
     }
 }
 
+/// 미디어 탭에 놓을 수 있는 카드.
+enum MediaCard: String, CaseIterable, Identifiable {
+    case music, calendar, weather
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .music: "음악"
+        case .calendar: "캘린더"
+        case .weather: "날씨"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .music: "music.note"
+        case .calendar: "calendar"
+        case .weather: "cloud.sun.fill"
+        }
+    }
+
+    var width: CGFloat {
+        switch self {
+        case .music: 290
+        case .calendar: 270
+        case .weather: 150
+        }
+    }
+}
+
 /// 설정 창에서 바꾸는 값. 바뀌는 즉시 UserDefaults에 저장되고 화면에 반영된다.
 @MainActor
 @Observable
@@ -82,6 +112,12 @@ final class AppSettings {
     var claudeDoneAlert: Bool { didSet { save(claudeDoneAlert, "claude.doneAlert") } }
     var claudeDoneSound: Bool { didSet { save(claudeDoneSound, "claude.doneSound") } }
 
+    // 미디어 탭
+    var hiddenMediaCards: Set<String> { didSet { save(Array(hiddenMediaCards), "media.hiddenCards") } }
+    var weatherCity: String { didSet { save(weatherCity, "weather.city") } }
+    var weatherLatitude: Double { didSet { save(weatherLatitude, "weather.lat") } }
+    var weatherLongitude: Double { didSet { save(weatherLongitude, "weather.lon") } }
+
     // 클립보드
     var clipboardEnabled: Bool { didSet { save(clipboardEnabled, "clipboard.enabled") } }
     var clipboardLimit: Int { didSet { save(clipboardLimit, "clipboard.limit") } }
@@ -116,6 +152,10 @@ final class AppSettings {
         pinnedShortcuts = d.stringArray(forKey: "shortcuts.pinned") ?? []
         claudeDoneAlert = bool("claude.doneAlert")
         claudeDoneSound = bool("claude.doneSound", false)
+        hiddenMediaCards = Set(d.stringArray(forKey: "media.hiddenCards") ?? [])
+        weatherCity = d.string(forKey: "weather.city") ?? "서울"
+        weatherLatitude = d.object(forKey: "weather.lat") as? Double ?? 37.57
+        weatherLongitude = d.object(forKey: "weather.lon") as? Double ?? 126.98
         clipboardEnabled = bool("clipboard.enabled")
         clipboardLimit = d.object(forKey: "clipboard.limit") as? Int ?? 40
     }
@@ -141,6 +181,18 @@ final class AppSettings {
 
     func setTile(_ tile: HomeTile, visible: Bool) {
         if visible { hiddenTiles.remove(tile.rawValue) } else { hiddenTiles.insert(tile.rawValue) }
+    }
+
+    func isMediaCardVisible(_ card: MediaCard) -> Bool {
+        !hiddenMediaCards.contains(card.rawValue)
+    }
+
+    func setMediaCard(_ card: MediaCard, visible: Bool) {
+        if visible { hiddenMediaCards.remove(card.rawValue) } else { hiddenMediaCards.insert(card.rawValue) }
+    }
+
+    var visibleMediaCards: [MediaCard] {
+        MediaCard.allCases.filter(isMediaCardVisible)
     }
 
     var visibleTiles: [HomeTile] {
