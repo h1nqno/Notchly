@@ -171,7 +171,7 @@ project.yml       XcodeGen 프로젝트 정의
 
 ## 설치
 
-1. [Releases](https://github.com/h-wo9/Notchly/releases)에서 `Notchly-<버전>.dmg`를 받습니다.
+1. [Releases](https://github.com/h1nqno/Notchly/releases)에서 `Notchly-<버전>.dmg`를 받습니다.
 2. DMG를 열고 `Notchly`를 `Applications` 폴더로 끌어 놓습니다.
 3. 응용 프로그램 폴더에서 Notchly를 엽니다.
 
@@ -215,7 +215,7 @@ brew install xcodegen
 ```
 
 ```bash
-git clone https://github.com/h-wo9/Notchly.git && cd Notchly && scripts/run.sh
+git clone https://github.com/h1nqno/Notchly.git && cd Notchly && scripts/run.sh
 ```
 
 `scripts/run.sh`는 Xcode 프로젝트를 만들어 Debug로 빌드한 뒤, 실행 중인 Notchly를 끄고 새로 띄웁니다. 개발 빌드는 임시(ad-hoc) 서명이라 다시 빌드할 때마다 macOS가 권한을 다시 물을 수 있습니다.
