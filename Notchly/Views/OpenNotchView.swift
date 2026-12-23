@@ -48,6 +48,14 @@ struct OpenNotchView: View {
 
             Spacer(minLength: model.notchSize.width)
 
+            if model.keepAwake.isActive {
+                Image(systemName: FocusCard.keepAwake.symbol)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(model.keepAwake.isReinforced ? .green : .orange)
+                    .padding(.trailing, 12)
+                    .help("덮어도 계속 실행 중")
+            }
+
             if let device = model.devices.connected {
                 HStack(spacing: 4) {
                     Image(systemName: device.symbol)

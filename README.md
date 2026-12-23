@@ -8,7 +8,7 @@ MacBook 노치를 작은 대시보드로 쓰는 macOS 앱입니다. 마우스를
 |---|---|
 | 플랫폼 | macOS 14 이상, Apple Silicon과 Intel 겸용 |
 | 언어 | Swift(SwiftUI + AppKit), SMC 읽기만 C |
-| 규모 | Swift 약 6,700줄, 외부 라이브러리 없음 |
+| 규모 | Swift 약 7,500줄, 외부 라이브러리 없음 |
 | 빌드 | XcodeGen, 셸 스크립트로 universal DMG 생성 |
 
 노치가 없는 화면에서는 메뉴 막대 가운데에 가상 노치를 그려 똑같이 동작합니다. 메뉴 막대 아이콘은 두지 않았고, 설정과 종료는 노치 우클릭 메뉴에 있습니다.
@@ -21,11 +21,11 @@ MacBook 노치를 작은 대시보드로 쓰는 macOS 앱입니다. 마우스를
 
 | 탭 | 내용 |
 |---|---|
-| 홈 | CPU, 메모리, 네트워크 업로드와 다운로드, 전력(W), Claude 요금제 사용량(5시간, 주간) |
+| 홈 | CPU, 메모리, 네트워크 업로드와 다운로드, 전력(W), Claude 요금제 사용량(5시간 또는 Fable, 주간) |
 | 미디어 | Apple Music과 Spotify 재생 정보와 제어, 캘린더 일정(노치에서 바로 추가), 직접 고른 도시의 날씨 |
 | 트레이 | 노치로 끌어다 놓은 파일 보관, 다시 끌어내기, 우클릭으로 이미지·영상·오디오 형식 변환 |
 | 클립보드 | 복사한 텍스트와 이미지 기록 |
-| 집중 | 여러 개가 동시에 도는 타이머, 알람 소리, 할 일 목록 |
+| 집중 | 여러 개가 동시에 도는 타이머, 알람 소리, 할 일 목록, 맥북을 덮어도 작업을 계속 돌리는 실행 버튼 |
 | 단축어 | 고정해 둔 macOS 단축어를 버튼으로 실행 |
 
 ### 닫힌 노치
@@ -89,11 +89,15 @@ macOS 14.2에 들어온 Core Audio 프로세스 탭으로 시스템 출력을 �
 
 훅은 표준 출력에 아무것도 쓰지 않습니다. 출력이 있으면 Claude Code의 권한 결정에 끼어들 수 있어서입니다.
 
-요금제 사용량은 상태 표시줄 스크립트로 받습니다. Claude Code가 상태 표시줄에 넘겨 주는 `rate_limits` 값을 파일로 저장하고, 앱은 10초마다 파일 수정 시각을 확인합니다. 마지막 갱신이 1시간을 넘기면 타일에 주황색으로 표시합니다.
+요금제 사용량은 두 곳에서 받아 합칩니다. 하나는 상태 표시줄 스크립트입니다. Claude Code가 상태 표시줄에 넘겨 주는 `rate_limits` 값을 파일로 저장하고, 앱은 10초마다 파일 수정 시각을 확인합니다. 터미널에서 쓰는 동안 바로 갱신되지만 Fable 한도는 들어 있지 않습니다.
+
+다른 하나는 설치된 Claude Code에 직접 묻는 방법입니다. `claude -p`를 띄워 `get_usage` 제어 요청만 보내면 `/usage` 화면과 같은 값이 옵니다. 프롬프트를 보내지 않으니 사용량을 쓰지 않고, 로그인 정보도 Claude Code가 직접 씁니다. 앱을 켤 때, 홈 탭의 타일이 보일 때, 설정의 Claude 화면을 열 때만 조회하고 간격은 5분 이상 둡니다.
+
+상태 표시줄은 리셋이 지난 한도를 빼고 넘기기 때문에, 5시간 값이 없다고 해서 5시간 한도가 없는 요금제라고 볼 수는 없습니다. 요금제에 어떤 한도가 있는지는 조회 응답으로만 판단합니다. 설정에서 고른 한도(5시간 또는 Fable)가 요금제에 없으면 다른 쪽을 대신 보여 줍니다. 마지막 갱신이 1시간을 넘기면 타일에 주황색으로 표시합니다.
 
 연결 버튼은 `~/.claude/settings.json`을 `settings.json.notchly-backup`으로 백업한 뒤 Notchly 항목만 추가합니다. 기존 설정과 다른 훅은 그대로 둡니다. 이미 다른 상태 표시줄을 쓰고 있으면 연결할 때 바뀐다는 걸 먼저 알려 줍니다.
 
-관련 코드: [claude-hook.sh](scripts/claude-hook.sh), [ClaudeEventsWatcher.swift](Notchly/Features/ClaudeEventsWatcher.swift), [ClaudeSessionsStore.swift](Notchly/Features/ClaudeSessionsStore.swift), [ClaudeIntegration.swift](Notchly/Onboarding/ClaudeIntegration.swift)
+관련 코드: [claude-hook.sh](scripts/claude-hook.sh), [ClaudeEventsWatcher.swift](Notchly/Features/ClaudeEventsWatcher.swift), [ClaudeSessionsStore.swift](Notchly/Features/ClaudeSessionsStore.swift), [ClaudeLimitsStore.swift](Notchly/Features/ClaudeLimitsStore.swift), [ClaudeUsageFetcher.swift](Notchly/Features/ClaudeUsageFetcher.swift), [ClaudeIntegration.swift](Notchly/Onboarding/ClaudeIntegration.swift)
 
 ### 시스템 수치 직접 읽기
 
@@ -110,6 +114,30 @@ macOS 14.2에 들어온 Core Audio 프로세스 탭으로 시스템 출력을 �
 SMC 코드는 C로 썼고 읽기만 합니다. 쓰기 기능은 넣지 않았습니다. 밝기는 공개 API가 없어서 비공개 프레임워크를 썼는데, 프레임워크를 찾지 못하면 밝기 알림만 꺼지고 나머지는 그대로 동작합니다. 자동 밝기가 천천히 바꾸는 값은 무시하고, 0.2초 사이에 3% 이상 바뀔 때만 알립니다.
 
 관련 코드: [SystemStats.swift](Notchly/Features/SystemStats.swift), [SMC.c](Notchly/Support/SMC.c), [SystemMonitors.swift](Notchly/Features/SystemMonitors.swift)
+
+### 덮어도 계속 실행하기
+
+집중 탭에서 실행을 누르면 맥북을 덮어도 화면만 꺼지고 하던 작업은 계속됩니다. macOS의 공식 잠자기 방지는 덮개를 닫을 때 생기는 잠자기를 막지 못해서 세 가지를 겹쳐 썼습니다.
+
+| 막는 것 | 방법 | 권한 |
+|---|---|---|
+| 가만히 둘 때의 잠자기 | `ProcessInfo.beginActivity` | 없음 |
+| 덮개를 닫을 때의 잠자기 | `IOPMrootDomain`의 `kPMSetClamshellSleepState` | 없음 |
+| 모든 잠자기 | `pmset disablesleep` | 관리자 |
+
+두 번째만으로는 부족합니다. macOS의 `powerd`도 같은 값을 쓰면서 상황에 따라 지우는데, 덮인 채로 지워지면 커널이 그 자리에서 맥을 재웁니다. 앱이 다시 켜도 이미 늦습니다. 그래서 처음 실행할 때 관리자 권한을 한 번 받아 세 번째까지 씁니다. 권한은 `/etc/sudoers.d/notchly`에 `pmset -a disablesleep 0`과 `1` 두 명령만 허용하는 규칙으로 남기고, `visudo`로 문법을 검사한 뒤에만 설치합니다. 암호는 macOS가 받고 앱에는 전달되지 않습니다.
+
+평소에 덮으면 화면이 꺼지는 건 맥이 잠들기 때문입니다. 잠자기만 막으면 덮은 채로 화면이 계속 켜져 있어서, `IOPMrootDomain`의 덮개 알림을 받아 `pmset displaysleepnow`로 직접 끕니다. 외부 화면을 쓰는 중에는 끄지 않습니다.
+
+`disablesleep`은 앱이 꺼져도 남는 값이라 되돌리는 길을 여러 개 두었습니다.
+
+- 중지를 누르거나 Notchly를 종료하면 되돌립니다. 배터리로 쓰는 중 20% 이하가 되어도 끕니다.
+- 앱이 비정상 종료되면 따로 띄워 둔 셸 프로세스가 5초 안에 되돌립니다.
+- 맥이 갑자기 꺼졌다면 다음에 Notchly를 켤 때 되돌립니다. 앱은 항상 꺼진 상태로 시작합니다.
+
+정말 끊기지 않았는지는 자는 동안 멈추는 시계(`CLOCK_UPTIME_RAW`)와 멈추지 않는 시계(`CLOCK_MONOTONIC_RAW`)의 차이로 잽니다. 덮었다가 열면 덮은 시간과 잠든 시간을 노치에 알림으로 보여 줍니다.
+
+관련 코드: [KeepAwakeStore.swift](Notchly/Features/KeepAwakeStore.swift), [SystemSleep.swift](Notchly/Features/SystemSleep.swift)
 
 ### 권한은 필요한 만큼만
 
@@ -158,6 +186,7 @@ Apple 개발자 인증서로 서명하거나 공증하지 않은 앱이라, 처�
 | 다운로드 폴더 | 받는 중인 파일 진행률 표시(파일 이름과 크기만 읽음) |
 | 자동화(Music, Spotify) | 재생 정보 읽기와 재생 제어 |
 | 시스템 오디오 녹음 | 이퀄라이저가 실제 소리에 반응 |
+| 관리자(처음 한 번) | 맥북을 덮어도 계속 실행. 집중 탭에서 처음 실행할 때 물어봄 |
 
 ### Claude Code 연결
 
@@ -201,5 +230,6 @@ scripts/make-dmg.sh
 
 - 미디어는 Apple Music과 Spotify만 지원합니다. 브라우저에서 재생하는 음악은 잡지 못합니다.
 - 볼륨이나 밝기를 바꾸면 macOS 기본 표시도 함께 나타납니다.
+- 덮어도 계속 실행은 관리자 권한을 허용하지 않으면 도중에 잠들 수 있습니다. 켜 둔 채 가방에 넣으면 열이 빠지지 않아 뜨거워질 수 있습니다.
 - 밝기는 비공개 프레임워크에, 전력은 SMC 값에 기대고 있어서 macOS 업데이트로 동작이 바뀔 수 있습니다.
-- Claude 요금제 사용량은 상태 표시줄로만 받을 수 있고, 상태 표시줄은 터미널의 Claude Code에서만 실행됩니다. Claude 데스크톱 앱만 쓰는 동안에는 값이 갱신되지 않습니다.
+- Fable 한도는 `get_usage` 요청을 지원하는 Claude Code가 있어야 보입니다(2.1.354에서 확인). 문서에 없는 요청이라 Claude Code가 바뀌면 동작하지 않을 수 있고, 그때는 상태 표시줄로 받은 5시간·주간 값만 표시합니다.

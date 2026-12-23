@@ -97,6 +97,12 @@ struct NotchRootView: View {
                         insertion: .opacity.combined(with: .scale(scale: 0.9, anchor: .top)),
                         removal: NotchAnimation.contentRemoval
                     ))
+            } else if case let .lidReport(report) = hud.kind {
+                LidReportHUDView(report: report)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.9, anchor: .top)),
+                        removal: NotchAnimation.contentRemoval
+                    ))
             } else {
                 HUDWingsView(event: hud)
                     .transition(NotchAnimation.wingsTransition)

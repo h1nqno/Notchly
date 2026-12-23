@@ -367,6 +367,23 @@ private struct TimerPane: View {
             } footer: {
                 Text("집중 탭에서 시간을 맞추고 시작하면 타이머가 여러 개 동시에 돌아갑니다.")
             }
+            Section {
+                LabeledContent("잠자기 제어 권한") {
+                    HStack(spacing: 8) {
+                        if model.keepAwake.isPermissionGranted {
+                            Label("허용됨", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                            Button("제거") { Task { await model.keepAwake.removePermission() } }
+                        } else {
+                            Button("허용") { Task { await model.keepAwake.requestPermission() } }
+                        }
+                    }
+                    .disabled(model.keepAwake.isAuthorizing)
+                }
+            } header: {
+                Text("덮어도 계속 실행")
+            } footer: {
+                Text("집중 탭에서 실행하면 맥북을 덮어도 화면만 꺼지고 작업은 계속됩니다. 권한은 pmset의 잠자기 켜기·끄기 명령 하나에만 쓰고, 없으면 도중에 잠들 수 있습니다. 배터리가 \(KeepAwakeStore.batteryFloor)% 이하로 떨어지거나 Notchly를 종료하면 꺼집니다. 켜 둔 채 가방에 넣으면 뜨거워질 수 있습니다.")
+            }
         }
     }
 }
@@ -531,17 +548,24 @@ private struct ClaudePane: View {
                         Label("연결 필요", systemImage: "exclamationmark.circle.fill").foregroundStyle(.orange)
                     }
                 }
-                if let updated = claude.updatedAt {
+                if let updated = claude.updatedAt(of: []) {
                     LabeledContent("마지막 갱신") {
                         Text(updated, format: .relative(presentation: .named))
                     }
                 }
-                if let five = claude.fiveHour?.current(at: .now) {
-                    LabeledContent("5시간 사용") { Text("\(Int(five.usedPercent.rounded()))%").monospacedDigit() }
+                ForEach([ClaudeLimit.fiveHour, .fable, .sevenDay], id: \.self) { limit in
+                    if let window = claude.window(limit)?.current(at: .now) {
+                        LabeledContent("\(limit.title) 사용") { Text("\(Int(window.usedPercent.rounded()))%").monospacedDigit() }
+                    }
                 }
-                if let week = claude.sevenDay?.current(at: .now) {
-                    LabeledContent("주간 사용") { Text("\(Int(week.usedPercent.rounded()))%").monospacedDigit() }
+                Picker(selection: $settings.claudeHomeLimit) {
+                    Text(ClaudeLimit.fiveHour.title).tag(ClaudeLimit.fiveHour)
+                    Text(ClaudeLimit.fable.title).tag(ClaudeLimit.fable)
+                } label: {
+                    Text("홈에 표시할 한도")
+                    Text("주간 한도와 함께 보여요. 고른 한도가 요금제에 없으면 다른 쪽을 대신 보여줘요.")
                 }
+                .pickerStyle(.segmented)
                 LabeledContent("상태 표시줄") {
                     connectButton(connected: statusLine == .connected) {
                         try ClaudeIntegration.connectStatusLine(force: true)
@@ -575,13 +599,14 @@ private struct ClaudePane: View {
             }
         }
         .onAppear { claude.reload() }
+        .task { await claude.refreshUsage() }
     }
 
     private var statusLineNote: String {
         if case let .other(command) = statusLine {
             return "다른 상태 표시줄(\((command as NSString).lastPathComponent))을 쓰고 있어요. 연결하면 Notchly 상태 표시줄로 바뀌어요."
         }
-        return "Claude Code 상태 표시줄이 받는 요금제 사용률(Pro·Max)을 읽어요. 터미널에서 Claude Code를 쓸 때마다 갱신돼요."
+        return "홈을 열면 설치된 Claude Code로 사용률을 조회해요(5분에 한 번, 사용량은 쓰지 않아요). 상태 표시줄을 연결하면 터미널에서 Claude Code를 쓸 때마다 5시간·주간 값이 바로 갱신돼요."
     }
 
     @ViewBuilder

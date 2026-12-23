@@ -27,6 +27,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// 덮어도 계속 실행이 켜진 채로 끝나면 맥이 잠들지 않으므로 반드시 되돌린다.
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated { AppModel.shared.keepAwake.stop() }
+    }
+
     /// Finder나 Spotlight에서 이미 실행 중인 앱을 다시 열면 설정 창을 띄운다.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         MainActor.assumeIsolated { SettingsWindowController.shared.show() }

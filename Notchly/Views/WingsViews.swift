@@ -31,7 +31,7 @@ struct HUDWingsView: View {
                 .font(.system(size: 11, weight: .medium))
                 .lineLimit(1)
                 .truncationMode(.tail)
-        case .device, .claudeDone:
+        case .device, .claudeDone, .lidReport:
             EmptyView()
         case let .downloadDone(name):
             Text(name)
@@ -63,6 +63,8 @@ struct HUDWingsView: View {
             return "checkmark.circle.fill"
         case .claudeDone:
             return "sparkle"
+        case .lidReport:
+            return FocusCard.keepAwake.symbol
         case .timerFinished:
             return "timer"
         }
@@ -388,5 +390,44 @@ struct ClaudeStatusWings: View {
     private func messageText(_ session: ClaudeSessionsStore.Session) -> String {
         if case let .waiting(message) = session.state, !message.isEmpty { return "권한 확인: " + message }
         return "권한 확인을 기다리고 있어요"
+    }
+}
+
+/// 맥북을 덮었다가 열었을 때: 그동안 작업이 끊기지 않았는지 보여 준다.
+struct LidReportHUDView: View {
+    @Environment(AppModel.self) private var model
+    let report: KeepAwakeStore.LidReport
+
+    var body: some View {
+        let ok = report.isUninterrupted
+        let tint: Color = ok ? .green : .orange
+        VStack(spacing: 0) {
+            Color.clear.frame(height: model.notchSize.height)
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().fill(tint.opacity(0.18))
+                    Image(systemName: FocusCard.keepAwake.symbol)
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(tint)
+                }
+                .frame(width: 46, height: 46)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(ok ? "덮어 둔 동안 계속 실행됐어요" : "덮어 둔 동안 잠든 적이 있어요")
+                            .font(.system(size: 13, weight: .semibold))
+                        Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(tint)
+                    }
+                    Text("덮은 시간 \(KeepAwakeCard.duration(report.closedFor)) · 잠든 시간 \(ok ? "없음" : KeepAwakeCard.duration(report.slept))")
+                        .font(.system(size: 11, weight: .medium).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 20)
+            .frame(maxHeight: .infinity)
+        }
+        .foregroundStyle(.white)
     }
 }

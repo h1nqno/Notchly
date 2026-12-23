@@ -67,7 +67,7 @@ enum MediaCard: String, CaseIterable, Identifiable {
 
 /// 집중 탭에 놓을 수 있는 카드.
 enum FocusCard: String, CaseIterable, Identifiable {
-    case timerSetup, runningTimers, todo
+    case timerSetup, runningTimers, todo, keepAwake
     var id: String { rawValue }
 
     var title: String {
@@ -75,6 +75,7 @@ enum FocusCard: String, CaseIterable, Identifiable {
         case .timerSetup: "타이머 설정"
         case .runningTimers: "진행 중인 타이머"
         case .todo: "할 일"
+        case .keepAwake: "덮어도 계속 실행"
         }
     }
 
@@ -83,6 +84,7 @@ enum FocusCard: String, CaseIterable, Identifiable {
         case .timerSetup: "timer"
         case .runningTimers: "list.bullet.rectangle"
         case .todo: "checklist"
+        case .keepAwake: "laptopcomputer"
         }
     }
 
@@ -91,6 +93,7 @@ enum FocusCard: String, CaseIterable, Identifiable {
         case .timerSetup: 330
         case .runningTimers: 210
         case .todo: 250
+        case .keepAwake: 160
         }
     }
 }
@@ -144,6 +147,9 @@ final class AppSettings {
     var claudeDoneSound: Bool { didSet { save(claudeDoneSound, "claude.doneSound") } }
     var claudeStatus: Bool { didSet { save(claudeStatus, "claude.status") } }
 
+    /// 홈의 Claude 타일에서 주간 한도와 함께 보여 줄 한도(5시간 또는 Fable).
+    var claudeHomeLimit: ClaudeLimit { didSet { save(claudeHomeLimit.rawValue, "claude.homeLimit") } }
+
     // 집중 탭
     var hiddenFocusCards: Set<String> { didSet { save(Array(hiddenFocusCards), "focus.hiddenCards") } }
 
@@ -189,6 +195,7 @@ final class AppSettings {
         claudeDoneAlert = bool("claude.doneAlert")
         claudeDoneSound = bool("claude.doneSound", false)
         claudeStatus = bool("claude.status")
+        claudeHomeLimit = d.string(forKey: "claude.homeLimit").flatMap(ClaudeLimit.init) ?? .fiveHour
         hiddenFocusCards = Set(d.stringArray(forKey: "focus.hiddenCards") ?? [])
         hiddenMediaCards = Set(d.stringArray(forKey: "media.hiddenCards") ?? [])
         weatherCity = d.string(forKey: "weather.city") ?? "서울"

@@ -18,6 +18,7 @@ struct FocusTabView: View {
                     case .timerSetup: TimerSetupCard()
                     case .runningTimers: RunningTimersCard()
                     case .todo: TodoCardView()
+                    case .keepAwake: KeepAwakeCard()
                     }
                 }
                 .frame(width: card.width)

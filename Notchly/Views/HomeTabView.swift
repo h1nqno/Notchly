@@ -219,6 +219,7 @@ private struct ClaudeLimitsTile: View {
 
     var body: some View {
         let claude = model.claude
+        let limits = [claude.homeLimit(preferred: model.settings.claudeHomeLimit), .sevenDay]
         TimelineView(.periodic(from: .now, by: 30)) { context in
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 4) {
@@ -229,15 +230,16 @@ private struct ClaudeLimitsTile: View {
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.white.opacity(0.55))
                     Spacer()
-                    if let updated = claude.updatedAt {
-                        let stale = claude.isStale(at: context.date)
+                    if let updated = claude.updatedAt(of: limits) {
+                        // 타일이 보이면 다시 조회하므로, 1시간이 넘었다면 조회에 계속 실패한 것이다.
+                        let stale = context.date.timeIntervalSince(updated) > 3600
                         HStack(spacing: 2) {
                             if stale { Image(systemName: "clock.badge.exclamationmark") }
                             Text(updated, format: .relative(presentation: .named))
                         }
                         .font(.system(size: 8, weight: stale ? .semibold : .regular))
                         .foregroundStyle(stale ? Color.orange : .white.opacity(0.35))
-                        .help(stale ? "오래된 값입니다. 터미널에서 Claude Code를 사용하면 갱신됩니다." : "마지막 갱신")
+                        .help(stale ? "오래된 값입니다. Claude Code를 최신 버전으로 업데이트하거나 터미널에서 사용하면 갱신됩니다." : "마지막 갱신")
                     }
                 }
 
@@ -252,8 +254,9 @@ private struct ClaudeLimitsTile: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 case .ready:
-                    limitRow(title: "5시간", stored: claude.fiveHour, now: context.date, weekly: false)
-                    limitRow(title: "주간", stored: claude.sevenDay, now: context.date, weekly: true)
+                    ForEach(limits, id: \.self) { limit in
+                        limitRow(limit, stored: claude.window(limit), now: context.date)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -261,16 +264,23 @@ private struct ClaudeLimitsTile: View {
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.07)))
+        // 타일이 보이는 동안만 조회한다(실제 조회 간격은 스토어가 정한다).
+        .task {
+            while !Task.isCancelled {
+                await claude.refreshUsage()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
     }
 
     @ViewBuilder
-    private func limitRow(title: String, stored: ClaudeLimitsStore.Window?, now: Date, weekly: Bool) -> some View {
+    private func limitRow(_ limit: ClaudeLimit, stored: ClaudeLimitsStore.Window?, now: Date) -> some View {
         let window = stored?.current(at: now)
         let expired = stored?.isExpired(at: now) ?? false
         let used = window.map { min(max($0.usedPercent, 0), 100) }
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title)
+                Text(limit.title)
                     .font(.system(size: 11, weight: .semibold))
                 Spacer()
                 if let used {
@@ -295,7 +305,7 @@ private struct ClaudeLimitsTile: View {
             .frame(height: 5)
             .animation(.snappy, value: used)
 
-            Text(expired ? "리셋 지남 · 터미널 Claude Code로 갱신" : resetText(window?.resetsAt, now: now, weekly: weekly))
+            Text(expired ? "리셋 지남 · 터미널 Claude Code로 갱신" : resetText(window?.resetsAt, now: now, weekly: limit.isWeekly))
                 .font(.system(size: 9).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.45))
         }

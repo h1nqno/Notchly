@@ -45,6 +45,8 @@ struct HUDEvent: Equatable {
         case downloadDone(name: String)
         /// Claude Code가 응답을 마침: 노치가 아래로 펼쳐지며 프로젝트와 마지막 응답 첫 줄을 보여 준다.
         case claudeDone(project: String, summary: String)
+        /// 덮어도 계속 실행을 켜고 덮었다가 열었을 때의 결과.
+        case lidReport(KeepAwakeStore.LidReport)
     }
     let kind: Kind
     let id = UUID()
@@ -84,6 +86,7 @@ final class AppModel {
     let timers = TimersStore()
     let todos = TodoStore()
     let power = PowerMonitor()
+    let keepAwake = KeepAwakeStore()
     let claude = ClaudeLimitsStore()
     let stats = SystemStats()
     let devices = AudioDeviceStore()
@@ -107,7 +110,7 @@ final class AppModel {
         clipboard.start(settings: settings)
         calendar.start()
         weather.start(settings: settings)
-        claude.start()
+        claude.start(settings: settings)
         stats.start(settings: settings)
 
         timers.start(settings: settings)
@@ -146,10 +149,23 @@ final class AppModel {
         brightness.start()
 
         power.onPlugChange = { [weak self] level, charging in
-            guard let self, self.settings.hudPower else { return }
+            guard let self else { return }
+            self.keepAwake.check()
+            guard self.settings.hudPower else { return }
             self.showHUD(.power(level: level, charging: charging))
         }
         power.start()
+        keepAwake.prepare(power: power)
+        keepAwake.onLidReport = { [weak self] report in self?.showWhenUnlocked(.lidReport(report)) }
+        DistributedNotificationCenter.default().addObserver(
+            forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let kind = self.hudAfterUnlock else { return }
+                self.hudAfterUnlock = nil
+                self.showHUDSoon(kind)
+            }
+        }
 
         bluetooth.onChange = { [weak self] event in
             Task { @MainActor in
@@ -229,6 +245,26 @@ final class AppModel {
         NSApp.keyWindow?.makeFirstResponder(nil)
     }
 
+    @ObservationIgnored private var hudAfterUnlock: HUDEvent.Kind?
+
+    /// 잠금 화면에서는 노치가 보이지 않으므로 잠금이 풀린 뒤에 띄운다.
+    private func showWhenUnlocked(_ kind: HUDEvent.Kind) {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        if session?["CGSSessionScreenIsLocked"] as? Bool == true {
+            hudAfterUnlock = kind
+        } else {
+            showHUDSoon(kind)
+        }
+    }
+
+    /// 화면이 켜지거나 잠금이 풀리는 동안 지나가지 않도록 잠깐 기다렸다가 띄운다.
+    private func showHUDSoon(_ kind: HUDEvent.Kind) {
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            showHUD(kind)
+        }
+    }
+
     func showHUD(_ kind: HUDEvent.Kind) {
         guard state == .closed else { return }
         hud = HUDEvent(kind: kind)
@@ -246,7 +282,7 @@ final class AppModel {
         case .timerFinished: 4
         case .device: 5
         case .downloadDone: 3
-        case .claudeDone: 6
+        case .claudeDone, .lidReport: 6
         default: 1.8
         }
     }
@@ -262,7 +298,7 @@ final class AppModel {
     /// 연결 알림처럼 노치 아래로 크게 펼쳐지는 알림인지.
     var isExpandedHUD: Bool {
         switch hud?.kind {
-        case .device?, .claudeDone?: return true
+        case .device?, .claudeDone?, .lidReport?: return true
         default: return false
         }
     }

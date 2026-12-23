@@ -27,11 +27,15 @@
 		524F962C901D706EDC60B535 /* NotchRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CDF39F5B1E6D6BBEA4BB591 /* NotchRootView.swift */; };
 		538B154D6E1BC4095DA3434A /* OnboardingWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7685A2FE4B492E55F57A4DE7 /* OnboardingWindowController.swift */; };
 		58C2CB9D94F0E3B0E29AACA4 /* FileConverter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BACF167F64961EA06A919BE /* FileConverter.swift */; };
+		5A20BD6DCCB585BAE642542C /* KeepAwakeCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5772174F24CB422CAB40E84 /* KeepAwakeCard.swift */; };
+		621969A3D034078E09031283 /* ClaudeUsageFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = F618BD37A203F2D83CC00638 /* ClaudeUsageFetcher.swift */; };
 		64D420FA29A9304E54014404 /* MediaTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B65E8923D558841E11CB78A /* MediaTabView.swift */; };
 		75F9C42205BB0DDE32488A9B /* SystemMonitors.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC16E21DB186C5AE28E5EE99 /* SystemMonitors.swift */; };
 		77D46628E2E1800D4015E6E4 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA95C33CA1A6D6BB7891EA02 /* AppSettings.swift */; };
 		7892074EC653B02F4B626C6E /* ShortcutsTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF1125ABFBFB6090B60CEA68 /* ShortcutsTabView.swift */; };
 		7C479BA1CE62577B82FEADE9 /* MediaController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C56842735F477A40EBFE7E /* MediaController.swift */; };
+		7CC043279A5CBD566FA8598F /* KeepAwakeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6453CAAFB6B034DC8963A7B /* KeepAwakeStore.swift */; };
+		7E6D35BE983412D850CEB9AF /* SystemSleep.swift in Sources */ = {isa = PBXBuildFile; fileRef = D549B6953F9B7B234CD2515D /* SystemSleep.swift */; };
 		7EA6F39EC8204064FD1C5D04 /* ClaudeIntegration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D81193E2C806E50A8714C80 /* ClaudeIntegration.swift */; };
 		7EE20B065703DE258B16FA63 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E596860FF2472C9795D2089 /* AppModel.swift */; };
 		8B86BA110935BC11DD8510F8 /* FocusTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3CF9433BC7F1C5A526923AD /* FocusTabView.swift */; };
@@ -81,10 +85,12 @@
 		8E1F4316ECE6993CFED4B98C /* FullscreenDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullscreenDetector.swift; sourceTree = "<group>"; };
 		A0941B59148FEA78F3B16601 /* NotchWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchWindowController.swift; sourceTree = "<group>"; };
 		A8CCCD6E5967A5D37ECE9469 /* PermissionsCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionsCenter.swift; sourceTree = "<group>"; };
+		B6453CAAFB6B034DC8963A7B /* KeepAwakeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAwakeStore.swift; sourceTree = "<group>"; };
 		BC6168AC60A6BA882247D2DF /* HomeTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeTabView.swift; sourceTree = "<group>"; };
 		BC9DF47602B651905C61BD5B /* TrayClipboardViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrayClipboardViews.swift; sourceTree = "<group>"; };
 		BDCEC5D0F4B5C6AB3225F026 /* ClaudeLimitsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeLimitsStore.swift; sourceTree = "<group>"; };
 		D153194B20EA868FA10C5839 /* ClaudeEventsWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeEventsWatcher.swift; sourceTree = "<group>"; };
+		D549B6953F9B7B234CD2515D /* SystemSleep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSleep.swift; sourceTree = "<group>"; };
 		DC16E21DB186C5AE28E5EE99 /* SystemMonitors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemMonitors.swift; sourceTree = "<group>"; };
 		DD18CB827ACEABD7E6A705D2 /* ClipboardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardStore.swift; sourceTree = "<group>"; };
 		DF1125ABFBFB6090B60CEA68 /* ShortcutsTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsTabView.swift; sourceTree = "<group>"; };
@@ -95,6 +101,8 @@
 		EE32B9742E2CE8279D6C9D35 /* NotchlyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchlyApp.swift; sourceTree = "<group>"; };
 		EE94C07CD1294DC9AB2E2275 /* WeatherStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherStore.swift; sourceTree = "<group>"; };
 		F3CF9433BC7F1C5A526923AD /* FocusTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusTabView.swift; sourceTree = "<group>"; };
+		F5772174F24CB422CAB40E84 /* KeepAwakeCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAwakeCard.swift; sourceTree = "<group>"; };
+		F618BD37A203F2D83CC00638 /* ClaudeUsageFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeUsageFetcher.swift; sourceTree = "<group>"; };
 		F6434DA3DF382500EDE2CF72 /* AudioDeviceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioDeviceStore.swift; sourceTree = "<group>"; };
 		F7F1219ADBBA1D4AD10792EE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F9636E44131811903BA290C3 /* ClaudeSessionsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeSessionsStore.swift; sourceTree = "<group>"; };
@@ -116,6 +124,7 @@
 			children = (
 				F3CF9433BC7F1C5A526923AD /* FocusTabView.swift */,
 				BC6168AC60A6BA882247D2DF /* HomeTabView.swift */,
+				F5772174F24CB422CAB40E84 /* KeepAwakeCard.swift */,
 				7B65E8923D558841E11CB78A /* MediaTabView.swift */,
 				3CDF39F5B1E6D6BBEA4BB591 /* NotchRootView.swift */,
 				3B0F60ECE91D82C745A1E202 /* NotchShape.swift */,
@@ -172,13 +181,16 @@
 				D153194B20EA868FA10C5839 /* ClaudeEventsWatcher.swift */,
 				BDCEC5D0F4B5C6AB3225F026 /* ClaudeLimitsStore.swift */,
 				F9636E44131811903BA290C3 /* ClaudeSessionsStore.swift */,
+				F618BD37A203F2D83CC00638 /* ClaudeUsageFetcher.swift */,
 				DD18CB827ACEABD7E6A705D2 /* ClipboardStore.swift */,
 				5028130587CE2D4948E2E749 /* DownloadsMonitor.swift */,
 				8BACF167F64961EA06A919BE /* FileConverter.swift */,
 				2DA7E60F299BE5794484E8EF /* FocusStores.swift */,
+				B6453CAAFB6B034DC8963A7B /* KeepAwakeStore.swift */,
 				E5C56842735F477A40EBFE7E /* MediaController.swift */,
 				71BAFB4A52CA007F4E0DD92D /* ShortcutsStore.swift */,
 				DC16E21DB186C5AE28E5EE99 /* SystemMonitors.swift */,
+				D549B6953F9B7B234CD2515D /* SystemSleep.swift */,
 				8850B9D3B0007A4652268EC2 /* SystemStats.swift */,
 				1382F9464A0C96EFAE22C899 /* TrayStore.swift */,
 				EE94C07CD1294DC9AB2E2275 /* WeatherStore.swift */,
@@ -318,6 +330,7 @@
 				7EA6F39EC8204064FD1C5D04 /* ClaudeIntegration.swift in Sources */,
 				46DAB787F61DE12EE1494077 /* ClaudeLimitsStore.swift in Sources */,
 				0B06AFA64467744B96882761 /* ClaudeSessionsStore.swift in Sources */,
+				621969A3D034078E09031283 /* ClaudeUsageFetcher.swift in Sources */,
 				1D01780AECBA5F426E9EBFD4 /* ClipboardStore.swift in Sources */,
 				2E3A503A82A7D4D9E4D4C9AF /* DownloadsMonitor.swift in Sources */,
 				58C2CB9D94F0E3B0E29AACA4 /* FileConverter.swift in Sources */,
@@ -325,6 +338,8 @@
 				8B86BA110935BC11DD8510F8 /* FocusTabView.swift in Sources */,
 				8D14B9016AA1ACFAE9E4C3F5 /* FullscreenDetector.swift in Sources */,
 				1BEDB01A07FD822AFFD156CD /* HomeTabView.swift in Sources */,
+				5A20BD6DCCB585BAE642542C /* KeepAwakeCard.swift in Sources */,
+				7CC043279A5CBD566FA8598F /* KeepAwakeStore.swift in Sources */,
 				7C479BA1CE62577B82FEADE9 /* MediaController.swift in Sources */,
 				64D420FA29A9304E54014404 /* MediaTabView.swift in Sources */,
 				D4F600CA3F44B37C718FC84E /* NotchContextMenu.swift in Sources */,
@@ -344,6 +359,7 @@
 				1404A4F7BD50F3F2B4E222F1 /* ShortcutsStore.swift in Sources */,
 				7892074EC653B02F4B626C6E /* ShortcutsTabView.swift in Sources */,
 				75F9C42205BB0DDE32488A9B /* SystemMonitors.swift in Sources */,
+				7E6D35BE983412D850CEB9AF /* SystemSleep.swift in Sources */,
 				1385E80DE07E4B69D19072FA /* SystemStats.swift in Sources */,
 				0A3C0C90C3EC8BD5503DF9DE /* TrayClipboardViews.swift in Sources */,
 				FE620C746FA8D4A10D9BB6FB /* TrayStore.swift in Sources */,
